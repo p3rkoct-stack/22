@@ -31,9 +31,9 @@ Kill requirements and cooldowns are in `plugins/SuperAbilities/config.yml`.
 ## Resource pack
 The server offers `SuperAbilities-ResourcePack.zip` to players when they join. It is downloaded from
 this repository, so the repository must be **public**. If you make it private, host the zip somewhere
-else and put its direct link in `resource-pack.url` in config.yml.
+else and put its direct link in `resource-pack.custom-url` in config.yml.
 To rebuild it after changing art: `python3 tools/make_pack.py`, then copy the printed SHA-1 into
-`resource-pack.sha1`.
+`PACK_SHA1` in SuperAbilities.java (or `resource-pack.custom-sha1`).
 
 ## Choices made where the design doc didn't say
 - Medusa, Werewolf and Atlas unlock at 2, 8 and 15 kills.

@@ -12,246 +12,427 @@ PACK = ROOT / "resourcepack"
 ASSETS = PACK / "assets" / "superabilities"
 OUT = ROOT / "SuperAbilities-ResourcePack.zip"
 
-OUTLINE = (20, 14, 24, 255)
+OUTLINE = (24, 16, 30, 255)
+S = 64  # icon size
+
+GOLD_C = (232, 184, 66)
+BONE = (238, 228, 200)
 
 
 def canvas():
-    img = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
-    return img, ImageDraw.Draw(img)
+    return Image.new("RGBA", (S, S), (0, 0, 0, 0))
+
+
+def tone(c, f):
+    """f > 0 moves toward white, f < 0 toward a cool dark."""
+    target = (255, 250, 235) if f > 0 else (30, 12, 50)
+    k = min(abs(f), 1)
+    return tuple(int(c[i] + (target[i] - c[i]) * k) for i in range(3)) + (255,)
+
+
+def part(img, color, kind, *args, shade=True, edge=True, **kw):
+    """Draw one shape with a top-left light, a soft gradient and a thin dark edge."""
+    mask = Image.new("L", (S, S), 0)
+    getattr(ImageDraw.Draw(mask), kind)(*args, fill=255, **kw)
+    box = mask.getbbox()
+    if not box:
+        return
+    m, px = mask.load(), img.load()
+    inside = lambda x, y: 0 <= x < S and 0 <= y < S and m[x, y] > 0
+    x0, y0, x1, y1 = box
+    for x in range(x0, x1):
+        for y in range(y0, y1):
+            if not m[x, y]:
+                continue
+            f = 0.0
+            if shade:
+                t = ((x - x0) / max(1, x1 - x0) + (y - y0) / max(1, y1 - y0)) / 2
+                f = [0.16, 0.06, 0.0, -0.10, -0.20][min(4, int(t * 5))]
+                if not inside(x + 2, y + 2) or not inside(x, y + 3):
+                    f -= 0.22
+                elif not inside(x - 2, y - 2):
+                    f += 0.28
+            px[x, y] = tone(color, f)
+    if edge:
+        for x in range(x0, x1):
+            for y in range(y0, y1):
+                if m[x, y] and any(not inside(x + dx, y + dy) and 0 <= x + dx < S and 0 <= y + dy < S
+                                   and px[x + dx, y + dy][3]
+                                   for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                    px[x, y] = tone(color, -0.6)
+
+
+def flat(img, color, kind, *args, **kw):
+    part(img, color, kind, *args, shade=False, edge=False, **kw)
 
 
 def outline(img):
     out = img.copy()
-    for x in range(32):
-        for y in range(32):
-            if img.getpixel((x, y))[3]:
-                continue
-            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                nx, ny = x + dx, y + dy
-                if 0 <= nx < 32 and 0 <= ny < 32 and img.getpixel((nx, ny))[3]:
-                    out.putpixel((x, y), OUTLINE)
-                    break
+    src, dst = img.load(), out.load()
+    for x in range(S):
+        for y in range(S):
+            if not src[x, y][3] and any(
+                    0 <= x + dx < S and 0 <= y + dy < S and src[x + dx, y + dy][3]
+                    for dx in (-1, 0, 1) for dy in (-1, 0, 1)):
+                dst[x, y] = OUTLINE
     return out
 
 
-def hercules():  # club
-    img, d = canvas()
-    d.polygon([(5, 25), (8, 28), (18, 19), (27, 14), (28, 7), (24, 3), (17, 4), (12, 13)], fill=(150, 95, 50))
-    d.line([(8, 25), (17, 15), (22, 7)], fill=(190, 135, 80), width=3)
-    for p in [(20, 8), (24, 11), (17, 12), (23, 5)]:
-        d.rectangle([p, (p[0] + 1, p[1] + 1)], fill=(100, 60, 30))
-    d.line([(6, 23), (10, 27)], fill=(230, 190, 70), width=2)
-    return img
+def mirror(points):
+    return [(S - 1 - x, y) for x, y in points]
 
 
-def phoenix():  # flaming bird
-    img, d = canvas()
-    for side in (1, -1):
-        def m(x, y):
-            return (x if side == 1 else 31 - x, y)
-        d.polygon([m(15, 14), m(2, 3), m(4, 10), m(2, 12), m(6, 15), m(4, 18), m(14, 21)], fill=(235, 90, 25))
-        d.polygon([m(15, 15), m(6, 8), m(8, 13), m(8, 16), m(14, 19)], fill=(255, 175, 40))
-    d.polygon([(13, 22), (18, 22), (21, 30), (16, 26), (15, 26), (10, 30)], fill=(235, 90, 25))
-    d.ellipse([12, 11, 19, 23], fill=(255, 205, 60))
-    d.ellipse([13, 6, 18, 12], fill=(255, 225, 100))
-    d.polygon([(15, 2), (17, 6), (14, 6)], fill=(235, 90, 25))
-    d.point([(14, 9), (17, 9)], fill=OUTLINE)
-    return img
+def gem(img, x, y, r, color):
+    part(img, color, "ellipse", [x - r, y - r, x + r, y + r])
+    flat(img, (255, 255, 255), "rectangle", [x - r // 2, y - r // 2, x - r // 2 + 1, y - r // 2 + 1])
 
 
-def cyclops():  # one big eye
-    img, d = canvas()
-    d.ellipse([3, 4, 28, 28], fill=(130, 150, 110))
-    d.polygon([(4, 11), (16, 3), (27, 11), (16, 8)], fill=(85, 100, 70))
-    d.ellipse([7, 10, 24, 23], fill=(245, 240, 225))
-    d.ellipse([11, 11, 21, 22], fill=(200, 60, 40))
-    d.ellipse([14, 14, 18, 19], fill=OUTLINE)
-    d.rectangle([13, 13, 14, 14], fill=(255, 255, 255))
-    return img
+def hercules():  # studded club
+    i = canvas()
+    wood = (158, 100, 54)
+    part(i, wood, "polygon", [(8, 50), (13, 56), (31, 42), (50, 33), (59, 21), (57, 10), (48, 4), (36, 6), (27, 18), (23, 32)])
+    for line in ([(17, 46), (32, 31), (41, 15)], [(24, 46), (38, 37), (50, 27)]):
+        flat(i, (112, 66, 36), "line", line, width=2)
+    for x, y in ((40, 13), (50, 14), (33, 24), (45, 25), (52, 23)):
+        gem(i, x, y, 3, (190, 190, 205))
+    part(i, (120, 70, 40), "polygon", [(7, 50), (12, 45), (19, 52), (13, 57)])
+    for k in (0, 4):
+        part(i, GOLD_C, "line", [(9 + k, 47 - k), (16 + k, 54 - k)], width=3)
+    part(i, GOLD_C, "ellipse", [3, 52, 12, 61])
+    return i
 
 
-def minotaur():  # horned bull head
-    img, d = canvas()
-    d.polygon([(10, 9), (3, 9), (1, 2), (5, 6), (11, 6)], fill=(235, 225, 195))
-    d.polygon([(21, 9), (28, 9), (30, 2), (26, 6), (20, 6)], fill=(235, 225, 195))
-    d.polygon([(9, 7), (22, 7), (25, 14), (21, 28), (10, 28), (6, 14)], fill=(125, 70, 45))
-    d.ellipse([10, 19, 21, 29], fill=(185, 125, 95))
-    d.rectangle([12, 22, 13, 24], fill=OUTLINE)
-    d.rectangle([18, 22, 19, 24], fill=OUTLINE)
-    d.rectangle([10, 13, 12, 15], fill=(255, 60, 40))
-    d.rectangle([19, 13, 21, 15], fill=(255, 60, 40))
-    d.arc([13, 23, 18, 30], 0, 180, fill=(240, 200, 60))
-    return img
+def phoenix():
+    i = canvas()
+    for flip in (False, True):
+        m = mirror if flip else (lambda p: p)
+        part(i, (214, 50, 30), "polygon", m([(30, 28), (20, 17), (3, 4), (7, 17), (2, 19), (10, 28), (4, 31), (15, 37), (10, 41), (28, 42)]))
+        part(i, (246, 122, 28), "polygon", m([(30, 30), (20, 21), (9, 12), (13, 23), (10, 25), (18, 31), (15, 34), (28, 39)]))
+        part(i, (255, 192, 46), "polygon", m([(30, 31), (17, 21), (20, 28), (18, 29), (24, 35), (29, 37)]))
+    part(i, (226, 66, 28), "polygon", [(27, 43), (36, 43), (44, 61), (35, 53), (32, 62), (28, 53), (19, 61)])
+    part(i, (255, 168, 36), "polygon", [(29, 44), (34, 44), (36, 54), (32, 50), (27, 54)])
+    part(i, (255, 196, 52), "ellipse", [24, 25, 39, 49])
+    flat(i, (255, 236, 140), "ellipse", [28, 33, 35, 45])
+    part(i, (232, 80, 30), "polygon", [(27, 17), (25, 5), (30, 11), (32, 2), (34, 11), (39, 5), (37, 17)])
+    part(i, (255, 208, 70), "ellipse", [25, 13, 38, 27])
+    for x in (28, 34):
+        flat(i, OUTLINE[:3], "rectangle", [x, 18, x + 1, 20])
+    part(i, (210, 110, 20), "polygon", [(30, 22), (33, 22), (32, 27)])
+    return i
 
 
-def ares():  # war helmet
-    img, d = canvas()
-    d.polygon([(8, 9), (12, 2), (22, 2), (28, 9), (26, 16), (21, 8), (14, 7)], fill=(200, 35, 40))
-    d.pieslice([6, 6, 25, 26], 180, 360, fill=(190, 145, 60))
-    d.rectangle([6, 15, 25, 20], fill=(190, 145, 60))
-    d.polygon([(6, 20), (13, 20), (13, 29), (9, 27)], fill=(160, 115, 45))
-    d.polygon([(25, 20), (18, 20), (18, 29), (22, 27)], fill=(160, 115, 45))
-    d.rectangle([9, 16, 22, 18], fill=OUTLINE)
-    d.rectangle([15, 16, 16, 24], fill=(235, 195, 90))
-    d.line([(9, 12), (13, 9)], fill=(250, 220, 130), width=2)
-    return img
+def cyclops():
+    i = canvas()
+    skin = (138, 164, 112)
+    part(i, BONE, "polygon", [(25, 14), (32, 1), (39, 14)])
+    for flip in (False, True):
+        m = mirror if flip else (lambda p: p)
+        part(i, skin, "polygon", m([(10, 26), (1, 20), (4, 36), (11, 40)]))
+    part(i, skin, "ellipse", [7, 8, 56, 60])
+    part(i, (245, 240, 228), "ellipse", [15, 24, 48, 45])
+    part(i, (206, 82, 36), "ellipse", [22, 25, 41, 44])
+    flat(i, (250, 160, 50), "ellipse", [26, 29, 37, 40])
+    flat(i, OUTLINE[:3], "ellipse", [28, 31, 35, 38])
+    flat(i, (255, 255, 255), "rectangle", [27, 29, 30, 31])
+    part(i, (82, 100, 68), "polygon", [(12, 22), (22, 16), (32, 22), (41, 16), (51, 22), (50, 28), (41, 23), (32, 28), (22, 23), (13, 28)])
+    part(i, (90, 56, 60), "chord", [21, 42, 42, 55], 0, 180)
+    for x in (23, 37):
+        part(i, BONE, "polygon", [(x, 49), (x + 2, 43), (x + 4, 49)])
+    return i
 
 
-def kraken():  # octopus
-    img, d = canvas()
-    body = (60, 110, 160)
-    for pts in ([(10, 17), (4, 21), (3, 27), (7, 29)], [(13, 18), (10, 25), (12, 30)],
-                [(18, 18), (21, 25), (19, 30)], [(21, 17), (27, 21), (28, 27), (24, 29)]):
-        d.line(pts, fill=body, width=3, joint="curve")
-    d.ellipse([7, 2, 24, 20], fill=body)
-    d.ellipse([10, 4, 16, 8], fill=(105, 165, 205))
-    for x in (11, 18):
-        d.rectangle([x, 12, x + 2, 15], fill=(255, 215, 70))
-        d.point([(x + 1, 13), (x + 1, 14)], fill=OUTLINE)
-    return img
+def minotaur():
+    i = canvas()
+    for flip in (False, True):
+        m = mirror if flip else (lambda p: p)
+        part(i, BONE, "polygon", m([(21, 22), (10, 21), (4, 14), (3, 3), (9, 11), (15, 13), (24, 14)]))
+        part(i, (120, 70, 44), "polygon", m([(18, 24), (6, 24), (9, 30), (18, 33)]))
+    part(i, (134, 76, 46), "polygon", [(20, 13), (43, 13), (51, 27), (44, 52), (19, 52), (12, 27)])
+    part(i, (86, 46, 32), "polygon", [(22, 13), (41, 13), (37, 22), (32, 18), (27, 23)])
+    for flip in (False, True):
+        m = mirror if flip else (lambda p: p)
+        part(i, (64, 32, 26), "polygon", m([(17, 27), (29, 32), (28, 35), (18, 33)]))
+        flat(i, (255, 62, 34), "polygon", m([(19, 31), (27, 34), (26, 36), (20, 35)]))
+        flat(i, (255, 220, 90), "rectangle", [38, 33, 39, 34] if flip else [24, 33, 25, 34])
+    part(i, (198, 138, 104), "ellipse", [18, 39, 45, 59])
+    for x in (23, 36):
+        flat(i, (60, 28, 28), "ellipse", [x, 45, x + 4, 50])
+    part(i, GOLD_C, "arc", [25, 48, 38, 63], 0, 180, width=3)
+    return i
 
 
-def artemis():  # bow with moon arrow
-    img, d = canvas()
-    d.arc([-10, 3, 24, 37], 270, 360, fill=(150, 100, 60), width=3)
-    d.line([(7, 4), (23, 20)], fill=(220, 220, 230), width=1)
-    d.line([(4, 27), (24, 7)], fill=(190, 200, 225), width=2)
-    d.polygon([(29, 2), (20, 5), (26, 11)], fill=(150, 225, 255))
-    d.polygon([(3, 22), (3, 28), (9, 28), (7, 24)], fill=(235, 240, 255))
-    d.ellipse([2, 2, 12, 12], fill=(235, 240, 200))
-    d.ellipse([5, 1, 14, 10], fill=(0, 0, 0, 0))
-    return img
+def ares():  # crested helm
+    i = canvas()
+    part(i, (196, 32, 40), "polygon", [(16, 20), (20, 8), (31, 2), (45, 4), (56, 13), (60, 28), (55, 40), (50, 23), (40, 15), (28, 14)])
+    for x in (26, 33, 40, 47):
+        flat(i, (132, 16, 34), "line", [(x, 6), (x + 5, 17)], width=2)
+    bronze = (196, 148, 62)
+    part(i, bronze, "pieslice", [11, 12, 52, 56], 180, 360)
+    part(i, bronze, "polygon", [(11, 33), (52, 33), (51, 44), (44, 59), (37, 57), (37, 42), (26, 42), (26, 57), (19, 59), (12, 44)])
+    flat(i, OUTLINE[:3], "polygon", [(15, 35), (29, 36), (29, 40), (19, 41)])
+    flat(i, OUTLINE[:3], "polygon", [(48, 35), (34, 36), (34, 40), (44, 41)])
+    part(i, GOLD_C, "polygon", [(29, 14), (34, 14), (35, 48), (32, 52), (28, 48)])
+    part(i, GOLD_C, "rectangle", [11, 30, 52, 34])
+    for x in (16, 23, 40, 47):
+        flat(i, (255, 236, 160), "rectangle", [x, 31, x + 1, 32])
+    flat(i, (255, 232, 160), "arc", [16, 17, 46, 50], 190, 240, width=2)
+    return i
 
 
-def medusa():  # snake hair
-    img, d = canvas()
-    snake = (70, 160, 70)
-    for pts in ([(11, 12), (5, 11), (3, 6)], [(13, 9), (10, 4), (12, 2)], [(18, 9), (22, 4), (19, 2)],
-                [(20, 12), (26, 10), (28, 5)], [(10, 16), (4, 17), (3, 23)], [(21, 16), (27, 18), (28, 24)]):
-        d.line(pts, fill=snake, width=3, joint="curve")
-        x, y = pts[-1]
-        d.rectangle([x - 2, y - 2, x + 2, y + 1], fill=(100, 195, 90))
-        d.point((x, y - 1), fill=(255, 220, 50))
-    d.ellipse([9, 8, 22, 28], fill=(180, 205, 165))
-    d.rectangle([11, 15, 13, 17], fill=(255, 215, 40))
-    d.rectangle([18, 15, 20, 17], fill=(255, 215, 40))
-    d.point([(12, 16), (19, 16)], fill=OUTLINE)
-    d.line([(13, 23), (18, 23)], fill=(120, 60, 80), width=1)
-    return img
+def kraken():
+    i = canvas()
+    body = (52, 108, 164)
+    arms = ([(20, 36), (10, 40), (4, 48), (6, 57), (13, 57), (12, 52)], [(26, 39), (20, 48), (20, 56), (26, 61), (29, 57)],
+            [(38, 39), (44, 48), (44, 56), (37, 61), (34, 57)], [(43, 36), (53, 40), (59, 48), (57, 57), (50, 57), (51, 52)])
+    for arm in arms:
+        part(i, body, "line", arm, width=7, joint="curve")
+        for x, y in arm[1:4]:
+            flat(i, (176, 220, 232), "rectangle", [x - 1, y - 1, x, y])
+    part(i, body, "ellipse", [13, 3, 50, 45])
+    for x, y, r in ((22, 11, 4), (41, 14, 2), (35, 8, 2)):
+        flat(i, (108, 172, 212), "ellipse", [x - r, y - r, x + r, y + r])
+    for x in (18, 36):
+        part(i, (255, 206, 58), "ellipse", [x, 25, x + 9, 35])
+        flat(i, OUTLINE[:3], "rectangle", [x + 4, 27, x + 5, 33])
+        flat(i, (255, 255, 255), "rectangle", [x + 2, 27, x + 3, 28])
+    part(i, (30, 62, 104), "line", [(16, 22), (28, 26)], width=3)
+    part(i, (30, 62, 104), "line", [(47, 22), (35, 26)], width=3)
+    return i
 
 
-def werewolf():  # wolf head and moon
-    img, d = canvas()
-    d.ellipse([1, 1, 30, 30], fill=(60, 55, 100))
-    d.ellipse([19, 3, 27, 11], fill=(240, 240, 200))
-    fur = (130, 130, 140)
-    d.polygon([(6, 3), (13, 11), (18, 11), (24, 6), (24, 17), (28, 21), (20, 23), (16, 30),
-               (11, 23), (3, 21), (7, 17)], fill=fur)
-    d.polygon([(8, 7), (11, 11), (8, 13)], fill=(200, 140, 140))
-    d.polygon([(12, 21), (19, 21), (16, 29)], fill=(200, 200, 205))
-    d.rectangle([10, 16, 12, 17], fill=(255, 190, 30))
-    d.rectangle([19, 16, 21, 17], fill=(255, 190, 30))
-    d.rectangle([14, 26, 17, 28], fill=OUTLINE)
-    return img
+def artemis():  # moon bow
+    i = canvas()
+    part(i, (214, 226, 244), "ellipse", [2, 2, 30, 30])
+    cut = Image.new("L", (S, S), 0)
+    ImageDraw.Draw(cut).ellipse([11, -2, 37, 25], fill=255)
+    i.paste((0, 0, 0, 0), (0, 0), cut)
+    part(i, (150, 104, 60), "arc", [-22, 8, 54, 84], 270, 360, width=6)
+    for p in ([(16, 8), (21, 12)], [(52, 43), (48, 49)]):
+        part(i, GOLD_C, "line", p, width=4)
+    flat(i, (228, 232, 244), "line", [(17, 10), (28, 36), (52, 46)], width=1)
+    part(i, (176, 190, 220), "line", [(13, 51), (49, 15)], width=4)
+    part(i, (140, 222, 255), "polygon", [(61, 3), (41, 9), (48, 16), (55, 23)])
+    flat(i, (236, 252, 255), "line", [(49, 15), (58, 6)], width=2)
+    part(i, (236, 240, 255), "polygon", [(4, 47), (13, 47), (18, 52), (16, 61), (10, 55), (4, 56)])
+    for x, y in ((36, 3), (58, 32), (5, 36)):
+        flat(i, (255, 255, 230), "rectangle", [x, y - 2, x + 1, y + 3])
+        flat(i, (255, 255, 230), "rectangle", [x - 2, y, x + 3, y + 1])
+    return i
 
 
-def atlas():  # carrying the world
-    img, d = canvas()
-    d.ellipse([7, 1, 24, 18], fill=(55, 130, 200))
-    d.polygon([(10, 5), (15, 3), (17, 7), (13, 10), (10, 9)], fill=(90, 175, 80))
-    d.polygon([(17, 11), (22, 9), (22, 14), (18, 16)], fill=(90, 175, 80))
-    skin = (215, 160, 115)
-    d.line([(11, 24), (5, 21), (6, 13)], fill=skin, width=3, joint="curve")
-    d.line([(20, 24), (26, 21), (25, 13)], fill=skin, width=3, joint="curve")
-    d.ellipse([12, 18, 19, 25], fill=skin)
-    d.polygon([(9, 25), (22, 25), (20, 31), (11, 31)], fill=(170, 120, 80))
-    return img
+def medusa():
+    i = canvas()
+    snake = (66, 156, 72)
+    snakes = ([(22, 24), (10, 26), (8, 17), (13, 12)], [(25, 18), (17, 13), (20, 6)], [(32, 17), (28, 9), (33, 4)],
+              [(39, 18), (47, 13), (44, 6)], [(42, 24), (54, 26), (56, 17), (51, 12)],
+              [(21, 33), (9, 36), (6, 46), (11, 51)], [(43, 33), (55, 36), (58, 46), (53, 51)])
+    for body in snakes:
+        part(i, snake, "line", body, width=6, joint="curve")
+        x, y = body[-1]
+        part(i, (104, 196, 90), "ellipse", [x - 5, y - 4, x + 5, y + 4])
+        for dx in (-3, 2):
+            flat(i, (255, 224, 40), "rectangle", [x + dx, y - 2, x + dx + 1, y - 1])
+        flat(i, (220, 40, 70), "line", [(x, y + 4), (x, y + 7)], width=1)
+    part(i, (178, 208, 164), "polygon", [(20, 22), (32, 18), (44, 22), (44, 41), (38, 55), (32, 60), (26, 55), (20, 41)])
+    for x in (23, 34):
+        part(i, (255, 210, 36), "ellipse", [x, 31, x + 7, 36])
+        flat(i, OUTLINE[:3], "rectangle", [x + 3, 32, x + 4, 35])
+        flat(i, (72, 104, 70), "line", [(x - 1, 27 if x < 30 else 30), (x + 8, 30 if x < 30 else 27)], width=2)
+    flat(i, (130, 160, 122), "line", [(32, 36), (30, 43), (33, 44)], width=1)
+    part(i, (138, 54, 84), "polygon", [(26, 49), (32, 47), (38, 49), (32, 53)])
+    return i
 
 
-def pegasus():  # wing
-    img, d = canvas()
-    d.polygon([(3, 27), (5, 14), (13, 5), (29, 2), (26, 7), (29, 9), (24, 12), (26, 15),
-               (20, 17), (21, 21), (14, 22), (13, 26)], fill=(245, 245, 255))
-    for a, b in (((7, 22), (26, 7)), ((8, 24), (23, 13)), ((8, 26), (18, 20))):
-        d.line([a, b], fill=(160, 190, 235), width=2)
-    d.line([(4, 24), (7, 13), (15, 7), (26, 3)], fill=(245, 205, 80), width=2)
-    return img
+def werewolf():
+    i = canvas()
+    part(i, (62, 56, 108), "ellipse", [2, 2, 61, 61])
+    part(i, (246, 240, 196), "ellipse", [40, 7, 55, 22])
+    fur = (128, 128, 142)
+    part(i, fur, "polygon", [(11, 5), (25, 21), (38, 21), (52, 5), (50, 32), (58, 40), (48, 41), (52, 48), (40, 47),
+                             (32, 59), (23, 47), (11, 48), (15, 41), (5, 40), (13, 32)])
+    for flip in (False, True):
+        m = mirror if flip else (lambda p: p)
+        part(i, (190, 120, 128), "polygon", m([(15, 12), (22, 21), (16, 27)]))
+        part(i, (78, 76, 94), "polygon", m([(17, 27), (30, 34), (29, 36), (18, 32)]))
+        flat(i, (255, 184, 26), "polygon", m([(19, 32), (27, 35), (26, 38), (20, 36)]))
+    part(i, (208, 206, 214), "polygon", [(27, 34), (36, 34), (43, 48), (32, 58), (20, 48)])
+    part(i, (40, 30, 44), "polygon", [(27, 42), (36, 42), (32, 48)])
+    part(i, (104, 36, 52), "polygon", [(25, 49), (38, 49), (32, 56)])
+    for x in (26, 35):
+        flat(i, (255, 255, 255), "polygon", [(x, 49), (x + 2, 49), (x + 1, 53)])
+    return i
 
 
-def anubis():  # jackal head with gold collar
-    img, d = canvas()
-    black = (45, 40, 55)
-    d.polygon([(8, 1), (13, 10), (17, 11), (19, 1), (22, 14), (29, 19), (28, 22), (19, 21),
-               (19, 25), (7, 25), (7, 13)], fill=black)
-    d.polygon([(9, 5), (11, 10), (9, 11)], fill=(230, 185, 60))
-    d.polygon([(18, 5), (20, 12), (17, 11)], fill=(230, 185, 60))
-    d.rectangle([15, 15, 18, 16], fill=(255, 215, 60))
-    d.polygon([(5, 25), (21, 25), (24, 30), (3, 30)], fill=(230, 185, 60))
-    for x in range(6, 22, 4):
-        d.rectangle([x, 26, x + 1, 29], fill=(45, 110, 190))
-    return img
+def atlas():
+    i = canvas()
+    skin = (218, 160, 114)
+    part(i, (170, 108, 76), "polygon", [(18, 50), (45, 50), (48, 62), (15, 62)])
+    for flip in (False, True):
+        m = mirror if flip else (lambda p: p)
+        part(i, skin, "line", m([(22, 52), (7, 45), (10, 28)]), width=8, joint="curve")
+    part(i, skin, "ellipse", [23, 39, 40, 56])
+    part(i, (92, 60, 46), "chord", [23, 39, 40, 52], 180, 360)
+    flat(i, OUTLINE[:3], "line", [(27, 49), (29, 49)], width=1)
+    flat(i, OUTLINE[:3], "line", [(34, 49), (36, 49)], width=1)
+    part(i, (52, 128, 206), "ellipse", [13, 2, 50, 39])
+    land = (92, 178, 78)
+    part(i, land, "polygon", [(19, 9), (28, 5), (33, 10), (30, 15), (34, 18), (27, 24), (24, 18), (17, 17)])
+    part(i, land, "polygon", [(36, 22), (45, 17), (49, 23), (43, 27), (44, 33), (37, 32)])
+    part(i, land, "polygon", [(21, 28), (27, 27), (30, 34), (24, 34)])
+    for x in (7, 50):
+        part(i, skin, "ellipse", [x, 23, x + 7, 31])
+    return i
+
+
+def pegasus():  # feathered wing
+    i = canvas()
+    for color, pts in (
+            ((150, 182, 236), [(10, 46), (30, 40), (58, 40), (46, 47), (50, 50), (34, 52), (36, 56), (20, 56), (10, 60)]),
+            ((196, 214, 248), [(8, 40), (30, 30), (62, 26), (52, 33), (58, 36), (40, 41), (44, 45), (24, 46), (10, 52)]),
+            ((246, 248, 255), [(5, 50), (6, 30), (18, 15), (36, 7), (61, 3), (52, 11), (60, 15), (46, 20), (54, 25), (36, 29), (40, 34), (20, 38), (14, 48)])):
+        part(i, color, "polygon", pts)
+    for a, b in (((14, 32), (44, 14)), ((15, 39), (36, 24)), ((14, 45), (26, 37))):
+        flat(i, (164, 190, 236), "line", [a, b], width=2)
+    part(i, GOLD_C, "line", [(8, 50), (8, 32), (19, 18), (37, 9), (58, 4)], width=4, joint="curve")
+    gem(i, 9, 52, 6, (90, 200, 232))
+    return i
+
+
+def anubis():
+    i = canvas()
+    black = (54, 46, 70)
+    part(i, black, "polygon", [(30, 20), (38, 1), (43, 24)])
+    part(i, black, "polygon", [(14, 2), (25, 19), (35, 22), (40, 29), (59, 37), (58, 43), (39, 42), (38, 52), (14, 52), (12, 28)])
+    part(i, GOLD_C, "polygon", [(16, 10), (22, 20), (17, 22)])
+    part(i, GOLD_C, "polygon", [(37, 9), (39, 21), (35, 19)])
+    part(i, (44, 100, 186), "polygon", [(12, 24), (22, 22), (20, 54), (8, 54)])
+    for y in (29, 36, 43, 50):
+        flat(i, GOLD_C, "line", [(12, y), (20, y - 1)], width=2)
+    part(i, GOLD_C, "polygon", [(24, 30), (34, 29), (36, 33), (28, 34)])
+    flat(i, OUTLINE[:3], "rectangle", [30, 30, 32, 32])
+    flat(i, GOLD_C, "line", [(33, 33), (38, 38)], width=2)
+    part(i, (26, 20, 36), "ellipse", [54, 36, 60, 42])
+    part(i, GOLD_C, "polygon", [(10, 51), (41, 51), (51, 62), (2, 62)])
+    for x in range(10, 44, 8):
+        part(i, (44, 100, 186), "polygon", [(x, 54), (x + 4, 54), (x + 5, 60), (x - 1, 60)])
+    return i
 
 
 def locked():
-    img, d = canvas()
-    d.arc([9, 3, 22, 20], 180, 360, fill=(170, 170, 180), width=3)
-    d.rectangle([9, 11, 11, 15], fill=(170, 170, 180))
-    d.rectangle([20, 11, 22, 15], fill=(170, 170, 180))
-    d.rectangle([6, 14, 25, 28], fill=(110, 105, 120))
-    d.ellipse([13, 17, 18, 22], fill=OUTLINE)
-    d.rectangle([15, 20, 16, 25], fill=OUTLINE)
-    return img
+    i = canvas()
+    part(i, (178, 180, 196), "arc", [17, 5, 46, 44], 180, 360, width=7)
+    for x in (17, 40):
+        part(i, (178, 180, 196), "rectangle", [x, 22, x + 6, 32])
+    part(i, (108, 100, 126), "rounded_rectangle", [10, 29, 53, 59], radius=6)
+    part(i, (148, 140, 164), "rectangle", [14, 33, 49, 36])
+    for x in (15, 46):
+        for y in (40, 52):
+            gem(i, x, y, 2, (190, 190, 205))
+    flat(i, OUTLINE[:3], "ellipse", [27, 39, 36, 48])
+    flat(i, OUTLINE[:3], "polygon", [(30, 45), (33, 45), (35, 55), (28, 55)])
+    return i
 
 
 ICONS = [hercules, phoenix, cyclops, minotaur, ares, kraken, artemis, medusa, werewolf,
          atlas, pegasus, anubis, locked]
 
-# ---------- menu backgrounds (176 x 72: the top part of a 3-row chest) ----------
+# ---------- menu backgrounds: 352 x 144, drawn at twice the on-screen size ----------
 
-GOLD = (222, 176, 74, 255)
-DARK_GOLD = (130, 96, 38, 255)
+GOLD = (232, 188, 86, 255)
+GOLD_LIGHT = (255, 232, 160, 255)
+GOLD_DARK = (138, 98, 40, 255)
 
 
 def panel():
-    rng = random.Random(7)
-    img = Image.new("RGBA", (176, 72), (0, 0, 0, 255))
-    for x in range(176):
-        for y in range(72):
-            n = rng.randint(-5, 5)
-            img.putpixel((x, y), (36 + n, 29 + n, 50 + n, 255))
+    img = Image.new("RGBA", (352, 144), OUTLINE)
     d = ImageDraw.Draw(img)
-    d.rectangle([0, 0, 175, 71], outline=OUTLINE)
-    d.rectangle([1, 1, 174, 70], outline=GOLD)
-    d.rectangle([2, 2, 173, 69], outline=DARK_GOLD)
-    d.line([(4, 15), (171, 15)], fill=DARK_GOLD)
+    for y in range(144):  # smooth, clean gradient
+        t = y / 143
+        d.line([(0, y), (351, y)], fill=(int(46 - 20 * t), int(34 - 14 * t), int(66 - 28 * t), 255))
+    for box, color in (((0, 0, 351, 143), OUTLINE), ((2, 2, 349, 141), GOLD_DARK), ((3, 3, 348, 140), GOLD),
+                       ((4, 4, 347, 139), GOLD), ((5, 5, 346, 138), GOLD_DARK), ((8, 8, 343, 135), (84, 62, 104, 255))):
+        d.rectangle(box, outline=color)
+    d.line([(6, 3), (345, 3)], fill=GOLD_LIGHT)
+    # header bar
+    d.rectangle([9, 9, 342, 30], fill=(28, 20, 42, 255))
+    d.line([(9, 31), (342, 31)], fill=GOLD)
+    d.line([(9, 32), (342, 32)], fill=GOLD_DARK)
+    for x in (324, 334):
+        diamond(d, x, 20, 3, GOLD, GOLD_DARK)
+    for x, y in ((8, 8), (343, 8), (8, 135), (343, 135)):
+        diamond(d, x, y, 7, GOLD, OUTLINE)
+        diamond(d, x, y, 3, GOLD_LIGHT, GOLD_DARK)
     return img
 
 
-def slot(d, index, border, fill=(20, 15, 30, 255)):
-    x, y = 7 + (index % 9) * 18, 17 + (index // 9) * 18
-    d.rectangle([x, y, x + 17, y + 17], fill=fill, outline=border)
+def diamond(d, x, y, r, fill, edge):
+    d.polygon([(x, y - r), (x + r, y), (x, y + r), (x - r, y)], fill=fill, outline=edge)
+
+
+def slot_xy(index):
+    return 2 * (7 + (index % 9) * 18), 2 * (17 + (index // 9) * 18)
+
+
+def slot(d, index, rim=GOLD, inner=(20, 14, 32, 255)):
+    x, y = slot_xy(index)
+    d.rectangle([x, y, x + 35, y + 35], fill=OUTLINE)
+    d.rectangle([x + 1, y + 1, x + 34, y + 34], fill=rim)
+    d.rectangle([x + 3, y + 3, x + 32, y + 32], fill=inner)
+    d.line([(x + 3, y + 3), (x + 32, y + 3)], fill=(8, 4, 16, 255), width=2)
+    d.line([(x + 3, y + 32), (x + 32, y + 32)], fill=(70, 52, 92, 255))
+
+
+def pillar(d, x):
+    stone, light, dark = (150, 136, 166, 255), (196, 184, 208, 255), (92, 80, 112, 255)
+    for y0, y1, grow in ((40, 45, 4), (46, 50, 1), (122, 126, 1), (127, 132, 4)):
+        d.rectangle([x - 9 - grow, y0, x + 9 + grow, y1], fill=stone, outline=OUTLINE)
+        d.line([(x - 8 - grow, y0 + 1), (x + 8 + grow, y0 + 1)], fill=light)
+    d.rectangle([x - 8, 51, x + 8, 121], fill=stone, outline=OUTLINE)
+    for dx in (-5, 0, 5):
+        d.line([(x + dx, 53), (x + dx, 119)], fill=dark, width=2)
+        d.line([(x + dx - 2, 53), (x + dx - 2, 119)], fill=light)
 
 
 def ability_menu():
     img = panel()
     d = ImageDraw.Draw(img)
-    # lines joining your ability to its three powers
-    d.line([(88, 34), (88, 36)], fill=GOLD)
-    d.line([(52, 35), (124, 35)], fill=DARK_GOLD)
-    slot(d, 4, GOLD, (62, 40, 70, 255))
+    top, left, mid, right = slot_xy(4), slot_xy(11), slot_xy(13), slot_xy(15)
+    y = 69
+    for width, color in ((4, GOLD_DARK), (2, GOLD)):
+        d.line([(left[0] + 18, y), (right[0] + 18, y)], fill=color, width=width)
+        for x, _ in (left, mid, right):
+            d.line([(x + 18, y), (x + 18, mid[1])], fill=color, width=width)
     for i in (11, 13, 15):
-        slot(d, i, GOLD)
-    slot(d, 22, (140, 90, 190, 255))
-    for x in (22, 153):  # diamonds
-        d.polygon([(x, 37), (x + 7, 44), (x, 51), (x - 7, 44)], outline=DARK_GOLD)
+        slot(d, i)
+    slot(d, 4, GOLD_LIGHT, (70, 40, 82, 255))
+    slot(d, 22, (164, 108, 214, 255))
+    for side in (-1, 1):  # laurel flourishes beside your ability
+        cx = top[0] + 18
+        for n in range(6):
+            x = cx + side * (26 + n * 9)
+            diamond(d, x, 50 - (n % 2) * 4, 4 - n // 3, GOLD, GOLD_DARK)
+        d.line([(cx + side * 19, 51), (cx + side * 76, 51)], fill=GOLD_DARK)
+    pillar(d, 40)
+    pillar(d, 311)
     return img
+
+
+ADMIN_SLOTS = (1, 2, 3, 5, 6, 7, 10, 11, 12, 14, 15, 16)
 
 
 def admin_menu():
     img = panel()
     d = ImageDraw.Draw(img)
-    for i in range(12):
-        slot(d, i, GOLD)
+    for i in ADMIN_SLOTS:
+        slot(d, i)
+    x = slot_xy(4)[0] + 18
+    d.line([(x, 40), (x, 100)], fill=GOLD_DARK, width=2)
+    for y in (40, 70, 100):
+        diamond(d, x, y, 6, GOLD, OUTLINE)
+    for y0 in (108, 122):
+        d.line([(40, y0), (311, y0)], fill=(70, 52, 92, 255))
+    for x in range(56, 300, 24):
+        diamond(d, x, 115, 4, GOLD_DARK, OUTLINE)
     return img
 
 
@@ -270,6 +451,8 @@ def build():
     }})
     (ASSETS / "textures" / "item").mkdir(parents=True, exist_ok=True)
     (ASSETS / "textures" / "gui").mkdir(parents=True, exist_ok=True)
+    for old in (ASSETS / "textures" / "gui").glob("*.png"):
+        old.unlink()
     for draw in ICONS:
         name = draw.__name__
         outline(draw()).save(ASSETS / "textures" / "item" / f"{name}.png")
@@ -278,18 +461,22 @@ def build():
                     "textures": {"layer0": f"superabilities:item/{name}"}})
         write_json(ASSETS / "items" / f"{name}.json",
                    {"model": {"type": "minecraft:model", "model": f"superabilities:item/{name}"}})
-    ability_menu().save(ASSETS / "textures" / "gui" / "ability_menu.png")
-    admin_menu().save(ASSETS / "textures" / "gui" / "admin_menu.png")
-    outline(phoenix()).resize((64, 64), Image.NEAREST).save(PACK / "pack.png")
+    # A font picture can be at most 256 px wide, so each menu is split into two halves.
+    for name, image in (("ability_menu", ability_menu()), ("admin_menu", admin_menu())):
+        image.crop((0, 0, 176, 144)).save(ASSETS / "textures" / "gui" / f"{name}_left.png")
+        image.crop((176, 0, 352, 144)).save(ASSETS / "textures" / "gui" / f"{name}_right.png")
+    outline(phoenix()).resize((128, 128), Image.NEAREST).save(PACK / "pack.png")
 
     def bitmap(file, char):
         return {"type": "bitmap", "file": f"superabilities:gui/{file}.png",
                 "ascent": 13, "height": 72, "chars": [char]}
 
     write_json(ASSETS / "font" / "gui.json", {"providers": [
-        {"type": "space", "advances": {"\uf801": -8, "\uf802": -169}},
-        bitmap("ability_menu", "\ue000"),
-        bitmap("admin_menu", "\ue001"),
+        {"type": "space", "advances": {"\uf801": -8, "\uf802": -169, "\uf803": -1}},
+        bitmap("ability_menu_left", "\ue000"),
+        bitmap("ability_menu_right", "\ue001"),
+        bitmap("admin_menu_left", "\ue002"),
+        bitmap("admin_menu_right", "\ue003"),
     ]})
 
     # Fixed timestamps, so the same art always gives the same SHA-1.

@@ -33,7 +33,7 @@ public class SuperAbilities extends JavaPlugin {
     public static final UUID PACK_ID = UUID.nameUUIDFromBytes("superabilities-pack".getBytes());
     private static final String PACK_URL =
             "https://raw.githubusercontent.com/p3rkoct-stack/22/main/SuperAbilities-ResourcePack.zip";
-    private static final String PACK_SHA1 = "8d40e3f136893cbaef9b98a01f3e34d893e31240";
+    private static final String PACK_SHA1 = "5eb66df869b1ad3a870dfa37191a1a8df37f7c70";
 
     @Override
     public void onEnable() {
@@ -83,8 +83,10 @@ public class SuperAbilities extends JavaPlugin {
         getConfig().addDefault("lose-score-on-any-death", false);
         getConfig().addDefault("extra-kill-buffer", 3);
         getConfig().addDefault("ban-at-score", -3);
-        getConfig().addDefault("resource-pack.url", PACK_URL);
-        getConfig().addDefault("resource-pack.sha1", PACK_SHA1);
+        getConfig().addDefault("resource-pack.enabled", true);
+        // Leave these two empty to use the pack that matches this version of the plugin.
+        getConfig().addDefault("resource-pack.custom-url", "");
+        getConfig().addDefault("resource-pack.custom-sha1", "");
         getConfig().addDefault("resource-pack.required", false);
         getConfig().addDefault("resource-pack.assume-installed", false);
         for (Kit kit : kits.values()) {
@@ -116,9 +118,13 @@ public class SuperAbilities extends JavaPlugin {
     // ---------- resource pack ----------
 
     public void sendPack(Player p) {
-        String url = getConfig().getString("resource-pack.url", "");
-        String sha1 = getConfig().getString("resource-pack.sha1", "");
-        if (url.isBlank()) return;
+        if (!getConfig().getBoolean("resource-pack.enabled", true)) return;
+        String url = getConfig().getString("resource-pack.custom-url", "");
+        String sha1 = getConfig().getString("resource-pack.custom-sha1", "");
+        if (url.isBlank()) {
+            url = PACK_URL;
+            sha1 = PACK_SHA1;
+        }
         try {
             byte[] hash = sha1.length() == 40 ? HexFormat.of().parseHex(sha1) : null;
             p.addResourcePack(PACK_ID, url, hash, "Icons and menus for your abilities",

@@ -4,12 +4,13 @@
       "type": "space",
       "advances": {
         "\uf801": -8,
-        "\uf802": -169
+        "\uf802": -169,
+        "\uf803": -1
       }
     },
     {
       "type": "bitmap",
-      "file": "superabilities:gui/ability_menu.png",
+      "file": "superabilities:gui/ability_menu_left.png",
       "ascent": 13,
       "height": 72,
       "chars": [
@@ -18,11 +19,29 @@
     },
     {
       "type": "bitmap",
-      "file": "superabilities:gui/admin_menu.png",
+      "file": "superabilities:gui/ability_menu_right.png",
       "ascent": 13,
       "height": 72,
       "chars": [
         "\ue001"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "superabilities:gui/admin_menu_left.png",
+      "ascent": 13,
+      "height": 72,
+      "chars": [
+        "\ue002"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "superabilities:gui/admin_menu_right.png",
+      "ascent": 13,
+      "height": 72,
+      "chars": [
+        "\ue003"
       ]
     }
   ]

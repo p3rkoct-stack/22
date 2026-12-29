@@ -48,7 +48,7 @@ public class Menu implements InventoryHolder {
         }
         Menu menu = new Menu(plugin, false);
         menu.inventory = Bukkit.createInventory(menu, 27,
-                title(plugin, p, "\ue000", "Your Ability: " + kit.name));
+                title(plugin, p, "\ue000\uf803\ue001", "Your Ability: " + kit.name));
         PlayerData data = plugin.data(p);
 
         menu.inventory.setItem(4, icon(plugin, p, kit.id, item(kit.icon, "§6§l" + kit.name,
@@ -100,9 +100,11 @@ public class Menu implements InventoryHolder {
     public static void openAdmin(SuperAbilities plugin, Player p) {
         Menu menu = new Menu(plugin, true);
         menu.inventory = Bukkit.createInventory(menu, 27,
-                title(plugin, p, "\ue001", "Admin: pick an ability"));
-        int slot = 0;
+                title(plugin, p, "\ue002\uf803\ue003", "Admin: pick an ability"));
+        int[] slots = {1, 2, 3, 5, 6, 7, 10, 11, 12, 14, 15, 16};
+        int next = 0;
         for (Kit kit : plugin.kits()) {
+            int slot = slots[next++];
             List<String> lore = new ArrayList<>();
             for (Power power : kit.powers) lore.add("§7- " + power.name());
             menu.inventory.setItem(slot, icon(plugin, p, kit.id, item(kit.icon, "§6" + kit.name, lore)));
@@ -110,7 +112,6 @@ public class Menu implements InventoryHolder {
                 plugin.setKit(p, kit);
                 open(plugin, p);
             });
-            slot++;
         }
         p.openInventory(menu.inventory);
     }
