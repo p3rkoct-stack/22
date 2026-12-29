@@ -1,0 +1,122 @@
+package com.supercool.abilities;
+
+import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.inventory.ItemFlag;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/** The chest GUI. */
+public class Menu implements InventoryHolder {
+    private final SuperAbilities plugin;
+    private final boolean admin;
+    private final Map<Integer, Runnable> clicks = new HashMap<>();
+    private Inventory inventory;
+
+    private Menu(SuperAbilities plugin, boolean admin) {
+        this.plugin = plugin;
+        this.admin = admin;
+    }
+
+    @Override
+    public Inventory getInventory() {
+        return inventory;
+    }
+
+    public void click(int slot) {
+        Runnable action = clicks.get(slot);
+        if (action != null) action.run();
+    }
+
+    public static void open(SuperAbilities plugin, Player p) {
+        Kit kit = plugin.kit(p);
+        if (kit == null) {
+            p.sendMessage("§cYou don't have an ability yet.");
+            return;
+        }
+        Menu menu = new Menu(plugin, false);
+        menu.inventory = Bukkit.createInventory(menu, 27, Component.text("Your Ability: " + kit.name));
+        PlayerData data = plugin.data(p);
+
+        menu.inventory.setItem(4, item(kit.icon, "§6§l" + kit.name,
+                List.of("§7Kill score: §f" + data.score,
+                        "§7F = use power, Sneak + F = switch")));
+
+        List<Integer> shown = plugin.formPowers(p, kit);
+        int[] slots = {11, 13, 15};
+        for (int n = 0; n < shown.size() && n < slots.length; n++) {
+            int index = shown.get(n);
+            Power power = kit.powers.get(index);
+            boolean open = plugin.unlocked(p, kit, index);
+            boolean secret = !open && plugin.getConfig().getBoolean("hide-locked-powers", true);
+            List<String> lore = new ArrayList<>();
+            if (!secret) lore.add("§7" + power.description());
+            if (!open) {
+                lore.add("§cLocked: needs " + plugin.killsFor(kit, index) + " kills");
+            } else {
+                long left = plugin.cooldownLeft(p, kit, index);
+                lore.add(left > 0 ? "§eReady in " + left + "s" : "§aReady");
+                if (power.passive()) lore.add("§8Passive (always on)");
+                else lore.add(data.selected == index ? "§b▶ Selected" : "§7Click to select");
+            }
+            Material icon = open ? power.icon() : Material.GRAY_DYE;
+            String title = secret ? "§8???" : (open ? "§a" : "§c") + power.name();
+            menu.inventory.setItem(slots[n], item(icon, title, lore));
+            if (open && !power.passive()) {
+                menu.clicks.put(slots[n], () -> {
+                    data.selected = index;
+                    plugin.save();
+                    open(plugin, p);
+                });
+            }
+        }
+
+        if (data.cursedUnlocked && kit.id.equals("anubis")) {
+            menu.inventory.setItem(22, item(Material.WITHER_ROSE, "§5Change form",
+                    List.of("§7Switch between sand and shadow.")));
+            menu.clicks.put(22, () -> {
+                plugin.switchForm(p);
+                open(plugin, p);
+            });
+        }
+        p.openInventory(menu.inventory);
+    }
+
+    /** Admin test menu: click any ability to take it. */
+    public static void openAdmin(SuperAbilities plugin, Player p) {
+        Menu menu = new Menu(plugin, true);
+        menu.inventory = Bukkit.createInventory(menu, 27, Component.text("Admin: pick an ability"));
+        int slot = 0;
+        for (Kit kit : plugin.kits()) {
+            List<String> lore = new ArrayList<>();
+            for (Power power : kit.powers) lore.add("§7- " + power.name());
+            menu.inventory.setItem(slot, item(kit.icon, "§6" + kit.name, lore));
+            menu.clicks.put(slot, () -> {
+                plugin.setKit(p, kit);
+                open(plugin, p);
+            });
+            slot++;
+        }
+        p.openInventory(menu.inventory);
+    }
+
+    @SuppressWarnings("deprecation")
+    private static ItemStack item(Material material, String name, List<String> lore) {
+        ItemStack stack = new ItemStack(material);
+        ItemMeta meta = stack.getItemMeta();
+        meta.setDisplayName(name);
+        meta.setLore(lore);
+        meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
+        stack.setItemMeta(meta);
+        return stack;
+    }
+}
