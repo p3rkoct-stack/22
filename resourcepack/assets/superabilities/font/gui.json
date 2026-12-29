@@ -1,0 +1,29 @@
+{
+  "providers": [
+    {
+      "type": "space",
+      "advances": {
+        "\uf801": -8,
+        "\uf802": -169
+      }
+    },
+    {
+      "type": "bitmap",
+      "file": "superabilities:gui/ability_menu.png",
+      "ascent": 13,
+      "height": 72,
+      "chars": [
+        "\ue000"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "superabilities:gui/admin_menu.png",
+      "ascent": 13,
+      "height": 72,
+      "chars": [
+        "\ue001"
+      ]
+    }
+  ]
+}

@@ -29,6 +29,11 @@ public class SuperAbilities extends JavaPlugin {
     private final Map<UUID, Long> noFall = new HashMap<>();
     private final Set<Mob> frozenMobs = new HashSet<>();
     private File dataFile;
+    private final Set<UUID> packLoaded = new HashSet<>();
+    public static final UUID PACK_ID = UUID.nameUUIDFromBytes("superabilities-pack".getBytes());
+    private static final String PACK_URL =
+            "https://raw.githubusercontent.com/p3rkoct-stack/22/main/SuperAbilities-ResourcePack.zip";
+    private static final String PACK_SHA1 = "8d40e3f136893cbaef9b98a01f3e34d893e31240";
 
     @Override
     public void onEnable() {
@@ -56,7 +61,10 @@ public class SuperAbilities extends JavaPlugin {
             ((Anubis) kits.get("anubis")).restoreSand(false);
         }, 20, 10);
 
-        Bukkit.getOnlinePlayers().forEach(this::welcome);
+        Bukkit.getOnlinePlayers().forEach(p -> {
+            welcome(p);
+            sendPack(p);
+        });
     }
 
     @Override
@@ -75,6 +83,10 @@ public class SuperAbilities extends JavaPlugin {
         getConfig().addDefault("lose-score-on-any-death", false);
         getConfig().addDefault("extra-kill-buffer", 3);
         getConfig().addDefault("ban-at-score", -3);
+        getConfig().addDefault("resource-pack.url", PACK_URL);
+        getConfig().addDefault("resource-pack.sha1", PACK_SHA1);
+        getConfig().addDefault("resource-pack.required", false);
+        getConfig().addDefault("resource-pack.assume-installed", false);
         for (Kit kit : kits.values()) {
             for (int i = 0; i < kit.powers.size(); i++) {
                 Power power = kit.powers.get(i);
@@ -99,6 +111,36 @@ public class SuperAbilities extends JavaPlugin {
     private int cooldownFor(Kit kit, int index) {
         Power power = kit.powers.get(index);
         return getConfig().getInt("powers." + kit.id + "." + slug(power) + ".cooldown-seconds", power.cooldown());
+    }
+
+    // ---------- resource pack ----------
+
+    public void sendPack(Player p) {
+        String url = getConfig().getString("resource-pack.url", "");
+        String sha1 = getConfig().getString("resource-pack.sha1", "");
+        if (url.isBlank()) return;
+        try {
+            byte[] hash = sha1.length() == 40 ? HexFormat.of().parseHex(sha1) : null;
+            p.addResourcePack(PACK_ID, url, hash, "Icons and menus for your abilities",
+                    getConfig().getBoolean("resource-pack.required", false));
+        } catch (IllegalArgumentException e) {
+            getLogger().warning("Bad resource-pack url or sha1 in config.yml: " + e.getMessage());
+        }
+    }
+
+    public void setPackLoaded(Player p, boolean loaded) {
+        if (loaded) packLoaded.add(p.getUniqueId());
+        else packLoaded.remove(p.getUniqueId());
+    }
+
+    /** Custom art is only shown to players who have the pack, so nobody sees missing textures. */
+    public boolean hasPack(Player p) {
+        return getConfig().getBoolean("resource-pack.assume-installed", false)
+                || packLoaded.contains(p.getUniqueId());
+    }
+
+    public void resetAllCooldowns(Player p) {
+        cooldowns.remove(p.getUniqueId());
     }
 
     // ---------- abilities and progress ----------

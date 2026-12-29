@@ -1,4 +1,4 @@
-# SuperAbilities (first build, not yet compiled or tested)
+# SuperAbilities (not yet tested in game)
 
 For Paper 1.21.4 or newer 1.21.x, with Java 21.
 
@@ -21,11 +21,19 @@ If the build fails, send Claude the error text.
 ## Admin (ops)
 - `/abilities admin` take any ability (testing)
 - `/abilities set <player> <ability>`
-- `/abilities score <player> <number>` (use this to unlock powers while testing)
+- `/abilities setkills <player> <number>` (use this to unlock powers while testing)
+- `/abilities resetcooldowns [player]`
 - `/abilities revive <player>`
 - `/abilities reload`
 
 Kill requirements and cooldowns are in `plugins/SuperAbilities/config.yml`.
+
+## Resource pack
+The server offers `SuperAbilities-ResourcePack.zip` to players when they join. It is downloaded from
+this repository, so the repository must be **public**. If you make it private, host the zip somewhere
+else and put its direct link in `resource-pack.url` in config.yml.
+To rebuild it after changing art: `python3 tools/make_pack.py`, then copy the printed SHA-1 into
+`resource-pack.sha1`.
 
 ## Choices made where the design doc didn't say
 - Medusa, Werewolf and Atlas unlock at 2, 8 and 15 kills.

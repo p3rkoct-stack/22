@@ -41,12 +41,25 @@ public class Listeners implements Listener {
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
         plugin.welcome(e.getPlayer());
+        plugin.sendPack(e.getPlayer());
     }
 
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
         plugin.runCleanups(e.getPlayer().getUniqueId());
+        plugin.setPackLoaded(e.getPlayer(), false);
         plugin.save();
+    }
+
+    @EventHandler
+    public void onPackStatus(PlayerResourcePackStatusEvent e) {
+        if (!SuperAbilities.PACK_ID.equals(e.getID())) return;
+        switch (e.getStatus()) {
+            case SUCCESSFULLY_LOADED -> plugin.setPackLoaded(e.getPlayer(), true);
+            case DECLINED, FAILED_DOWNLOAD, FAILED_RELOAD, INVALID_URL, DISCARDED ->
+                    plugin.setPackLoaded(e.getPlayer(), false);
+            default -> { }
+        }
     }
 
     @EventHandler(ignoreCancelled = true)

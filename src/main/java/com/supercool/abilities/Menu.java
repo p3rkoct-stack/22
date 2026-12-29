@@ -1,8 +1,11 @@
 package com.supercool.abilities;
 
+import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
@@ -44,12 +47,13 @@ public class Menu implements InventoryHolder {
             return;
         }
         Menu menu = new Menu(plugin, false);
-        menu.inventory = Bukkit.createInventory(menu, 27, Component.text("Your Ability: " + kit.name));
+        menu.inventory = Bukkit.createInventory(menu, 27,
+                title(plugin, p, "\ue000", "Your Ability: " + kit.name));
         PlayerData data = plugin.data(p);
 
-        menu.inventory.setItem(4, item(kit.icon, "§6§l" + kit.name,
+        menu.inventory.setItem(4, icon(plugin, p, kit.id, item(kit.icon, "§6§l" + kit.name,
                 List.of("§7Kill score: §f" + data.score,
-                        "§7F = use power, Sneak + F = switch")));
+                        "§7F = use power, Sneak + F = switch"))));
 
         List<Integer> shown = plugin.formPowers(p, kit);
         int[] slots = {11, 13, 15};
@@ -70,7 +74,8 @@ public class Menu implements InventoryHolder {
             }
             Material icon = open ? power.icon() : Material.GRAY_DYE;
             String title = secret ? "§8???" : (open ? "§a" : "§c") + power.name();
-            menu.inventory.setItem(slots[n], item(icon, title, lore));
+            ItemStack button = item(icon, title, lore);
+            menu.inventory.setItem(slots[n], open ? button : icon(plugin, p, "locked", button));
             if (open && !power.passive()) {
                 menu.clicks.put(slots[n], () -> {
                     data.selected = index;
@@ -94,12 +99,13 @@ public class Menu implements InventoryHolder {
     /** Admin test menu: click any ability to take it. */
     public static void openAdmin(SuperAbilities plugin, Player p) {
         Menu menu = new Menu(plugin, true);
-        menu.inventory = Bukkit.createInventory(menu, 27, Component.text("Admin: pick an ability"));
+        menu.inventory = Bukkit.createInventory(menu, 27,
+                title(plugin, p, "\ue001", "Admin: pick an ability"));
         int slot = 0;
         for (Kit kit : plugin.kits()) {
             List<String> lore = new ArrayList<>();
             for (Power power : kit.powers) lore.add("§7- " + power.name());
-            menu.inventory.setItem(slot, item(kit.icon, "§6" + kit.name, lore));
+            menu.inventory.setItem(slot, icon(plugin, p, kit.id, item(kit.icon, "§6" + kit.name, lore)));
             menu.clicks.put(slot, () -> {
                 plugin.setKit(p, kit);
                 open(plugin, p);
@@ -107,6 +113,23 @@ public class Menu implements InventoryHolder {
             slot++;
         }
         p.openInventory(menu.inventory);
+    }
+
+    /** With the pack, the title draws the custom background behind the items. */
+    private static Component title(SuperAbilities plugin, Player p, String background, String text) {
+        if (!plugin.hasPack(p)) return Component.text(text);
+        // shift left, draw the picture, shift back to where the title starts
+        Component picture = Component.text("\uf801" + background + "\uf802")
+                .font(Key.key("superabilities", "gui")).color(NamedTextColor.WHITE);
+        return Component.empty().append(picture).append(Component.text(text, NamedTextColor.GOLD));
+    }
+
+    private static ItemStack icon(SuperAbilities plugin, Player p, String name, ItemStack stack) {
+        if (!plugin.hasPack(p)) return stack;
+        ItemMeta meta = stack.getItemMeta();
+        meta.setItemModel(new NamespacedKey(plugin, name));
+        stack.setItemMeta(meta);
+        return stack;
     }
 
     @SuppressWarnings("deprecation")

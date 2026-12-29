@@ -55,18 +55,31 @@ public class Commands implements TabExecutor {
                     sender.sendMessage(target.getName() + " is now " + kit.name);
                 }
             }
-            case "score" -> {
+            case "setkills" -> {
                 Player target = args.length == 3 ? Bukkit.getPlayerExact(args[1]) : null;
-                if (target == null) {
-                    sender.sendMessage("Usage: /abilities score <online player> <number>");
+                Kit kit = target == null ? null : plugin.kit(target);
+                if (kit == null) {
+                    sender.sendMessage("Usage: /abilities setkills <online player> <number>");
                     return true;
                 }
                 try {
-                    plugin.data(target).score = Integer.parseInt(args[2]);
+                    int lowest = plugin.getConfig().getInt("ban-at-score", -3) + 1;
+                    int kills = Math.max(lowest, Math.min(plugin.maxScore(kit), Integer.parseInt(args[2])));
+                    plugin.data(target).score = kills;
                     plugin.save();
-                    sender.sendMessage(target.getName() + " score set to " + args[2]);
+                    sender.sendMessage(target.getName() + " now has " + kills + " kills.");
                 } catch (NumberFormatException e) {
-                    sender.sendMessage("That isn't a number.");
+                    sender.sendMessage("That isn't a whole number.");
+                }
+            }
+            case "resetcooldowns" -> {
+                Player target = args.length == 2 ? Bukkit.getPlayerExact(args[1])
+                        : args.length == 1 && sender instanceof Player self ? self : null;
+                if (target == null) {
+                    sender.sendMessage("Usage: /abilities resetcooldowns [online player]");
+                } else {
+                    plugin.resetAllCooldowns(target);
+                    sender.sendMessage("Cooldowns reset for " + target.getName() + ".");
                 }
             }
             case "revive" -> {
@@ -84,7 +97,7 @@ public class Commands implements TabExecutor {
                 plugin.reloadConfig();
                 sender.sendMessage("Config reloaded.");
             }
-            default -> sender.sendMessage("Usage: /abilities [admin|set|score|revive|reload]");
+            default -> sender.sendMessage("Usage: /abilities [admin|set|setkills|resetcooldowns|revive|reload]");
         }
         return true;
     }
@@ -92,7 +105,7 @@ public class Commands implements TabExecutor {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (!sender.hasPermission("superabilities.admin")) return List.of();
-        if (args.length == 1) return List.of("admin", "set", "score", "revive", "reload").stream()
+        if (args.length == 1) return List.of("admin", "set", "setkills", "resetcooldowns", "revive", "reload").stream()
                 .filter(s -> s.startsWith(args[0].toLowerCase())).toList();
         if (args.length == 3 && args[0].equalsIgnoreCase("set")) {
             return plugin.kits().stream().map(k -> k.id).filter(s -> s.startsWith(args[2].toLowerCase())).toList();
