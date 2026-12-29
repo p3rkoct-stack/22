@@ -1,5 +1,5 @@
 name: SuperAbilities
-version: '0.4.0'
+version: '0.5.0'
 main: com.supercool.abilities.SuperAbilities
 api-version: '1.21'
 description: Mythology abilities with kill unlocks.
@@ -11,5 +11,5 @@ commands:
     usage: /ability <1-3>
 permissions:
   superabilities.admin:
-    description: Test menu, set, setkills, resetcooldowns, revive and reload
+    description: Admin menu, set, setkills, resetcooldowns and reload
     default: op

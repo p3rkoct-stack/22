@@ -66,10 +66,11 @@ public class Cyclops extends Kit {
             if (!next.getBlock().isPassable() || !Util.enemies(p, next, 1.5).isEmpty()) {
                 done[0] = true;
                 rock.remove();
+                com.supercool.abilities.Fx.impact(next, id);
                 next.getWorld().spawnParticle(Particle.EXPLOSION_EMITTER, next, 1);
                 Util.sound(next, Sound.ENTITY_GENERIC_EXPLODE, 0.8f);
                 for (LivingEntity e : Util.enemies(p, next, 4)) {
-                    Util.hurt(p, e, 10);
+                    Util.hurt(p, e, dmg(1, 10));
                     Util.knock(e, next, 1.0, 0.5);
                 }
                 return;
@@ -91,7 +92,7 @@ public class Cyclops extends Kit {
         }
         Util.sound(eye, Sound.ENTITY_WARDEN_SONIC_BOOM, 1.4f);
         for (LivingEntity e : hit) {
-            Util.pierce(p, e, 10);
+            Util.pierce(p, e, dmg(2, 10));
             e.setFireTicks(60);
         }
     }

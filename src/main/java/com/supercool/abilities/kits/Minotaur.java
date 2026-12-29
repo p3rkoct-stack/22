@@ -82,7 +82,8 @@ public class Minotaur extends Kit {
                 stopped[0] = true;
                 p.setVelocity(new Vector());
                 for (LivingEntity e : hit) {
-                    Util.hurt(p, e, 8);
+                    Util.hurt(p, e, dmg(0, 8));
+                    com.supercool.abilities.Fx.impact(e.getLocation(), id);
                     Util.knock(e, p.getLocation(), 1.6, 0.5);
                     Util.after(plugin, 10, () -> plugin.stun(e, 20));
                 }
@@ -98,7 +99,7 @@ public class Minotaur extends Kit {
         if (rage.getOrDefault(p.getUniqueId(), 0L) < System.currentTimeMillis()) return;
         e.setDamage(e.getDamage() * 1.35);
         Util.repeat(plugin, p, 20, 4, i -> {
-            if (i > 0 && !victim.isDead()) Util.hurt(p, victim, 1);
+            if (i > 0 && !victim.isDead()) Util.hurt(p, victim, dmg(1, 1));
         }, null);
     }
 }

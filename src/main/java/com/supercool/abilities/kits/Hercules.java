@@ -32,7 +32,7 @@ public class Hercules extends Kit {
             Util.repeat(plugin, p, 2, 60, i -> {
                 if (i > 5 && !landed[0] && p.isOnGround()) {
                     landed[0] = true;
-                    slam(p, 6, 10);
+                    slam(p, 6, dmg(0, 10));
                 }
             }, null);
             return true;
@@ -42,7 +42,7 @@ public class Hercules extends Kit {
             Util.repeat(plugin, p, 10, 20, i -> {
                 Location now = p.getLocation();
                 if (now.getWorld().equals(last[0].getWorld()) && now.distanceSquared(last[0]) > 1) {
-                    slam(p, 4, 3);
+                    slam(p, 4, dmg(1, 3));
                 }
                 last[0] = now;
             }, null);
@@ -62,7 +62,7 @@ public class Hercules extends Kit {
                 hold.setPitch(t.getLocation().getPitch());
                 t.teleport(hold);
                 t.setFallDistance(0);
-                if (i % 10 == 0) Util.hurt(p, t, 2);
+                if (i % 10 == 0) Util.hurt(p, t, dmg(2, 2));
             }, null);
             return true;
         }
@@ -71,6 +71,7 @@ public class Hercules extends Kit {
 
     private void slam(Player p, double radius, double damage) {
         Location at = p.getLocation();
+        com.supercool.abilities.Fx.impact(at, id);
         p.getWorld().spawnParticle(Particle.BLOCK, at, 120, radius / 2, 0.2, radius / 2,
                 Material.DIRT.createBlockData());
         Util.ring(at, radius, Particle.CLOUD);

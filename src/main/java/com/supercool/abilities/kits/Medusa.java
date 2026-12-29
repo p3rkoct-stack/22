@@ -49,6 +49,7 @@ public class Medusa extends Kit {
             gazeTarget.remove(id);
             Util.effect(t, PotionEffectType.SLOWNESS, 4, 3);
             petrify(t, 40);
+        com.supercool.abilities.Fx.cast(p, id, 0);
         }
     }
 
@@ -70,7 +71,7 @@ public class Medusa extends Kit {
             Util.repeat(plugin, p, 10, 20, i -> {
                 p.getWorld().spawnParticle(Particle.ITEM_SLIME, p.getEyeLocation().add(0, 0.4, 0), 8, 0.4, 0.2, 0.4);
                 for (LivingEntity e : Util.enemies(p, p.getLocation(), 3)) {
-                    Util.hurt(p, e, 2);
+                    Util.hurt(p, e, dmg(1, 2));
                     Util.knock(e, p.getLocation(), 0.7, 0.3);
                     Util.effect(e, PotionEffectType.POISON, 3, 0);
                 }

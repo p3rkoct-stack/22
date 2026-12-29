@@ -34,6 +34,7 @@ public class Ares extends Kit {
         int level = Math.min(3, (active ? stacks.getOrDefault(id, 0) : 0) + 1);
         stacks.put(id, level);
         frenzyEnd.put(id, System.currentTimeMillis() + 15_000);
+        com.supercool.abilities.Fx.cast(killer, this.id, 0);
         Util.effect(killer, PotionEffectType.SPEED, 15, level - 1);
         Util.effect(killer, PotionEffectType.HASTE, 15, level - 1);
     }
@@ -46,6 +47,7 @@ public class Ares extends Kit {
         double max = p.getAttribute(Attribute.MAX_HEALTH).getValue();
         if (has(p, 2) && p.getHealth() < max * 0.25 && plugin.ready(p, this, 2)) {
             plugin.startCooldown(p, this, 2);
+        com.supercool.abilities.Fx.cast(p, id, 2);
             p.removePotionEffect(PotionEffectType.SLOWNESS);
             p.removePotionEffect(PotionEffectType.WEAKNESS);
             p.removePotionEffect(PotionEffectType.POISON);

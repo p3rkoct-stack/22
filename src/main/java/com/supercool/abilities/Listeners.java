@@ -30,15 +30,6 @@ public class Listeners implements Listener {
     }
 
     @EventHandler
-    public void onLogin(AsyncPlayerPreLoginEvent e) {
-        PlayerData data = plugin.data(e.getUniqueId());
-        if (data != null && data.banned) {
-            e.disallow(AsyncPlayerPreLoginEvent.Result.KICK_BANNED,
-                    Component.text("You ran out of lives. Someone must revive you."));
-        }
-    }
-
-    @EventHandler
     public void onJoin(PlayerJoinEvent e) {
         plugin.welcome(e.getPlayer());
         plugin.sendPack(e.getPlayer());
@@ -89,7 +80,8 @@ public class Listeners implements Listener {
         e.setCancelled(true);
         if (e.getRawSlot() >= 0 && e.getRawSlot() < e.getView().getTopInventory().getSize()) {
             int slot = e.getRawSlot();
-            Util.after(plugin, 1, () -> menu.click(slot));
+            boolean shift = e.isShiftClick();
+            Util.after(plugin, 1, () -> menu.click(slot, shift));
         }
     }
 
@@ -193,12 +185,7 @@ public class Listeners implements Listener {
 
         if (pvp || plugin.getConfig().getBoolean("lose-score-on-any-death", false)) {
             PlayerData data = plugin.data(victim);
-            data.score--;
-            if (data.score <= plugin.getConfig().getInt("ban-at-score", -3)) {
-                data.banned = true;
-                Util.after(plugin, 1, () -> victim.kick(
-                        Component.text("You ran out of lives. Someone must revive you.")));
-            }
+            if (data.score > 0) data.score--; // dying costs a kill, never a ban
         }
         plugin.save();
     }

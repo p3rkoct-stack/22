@@ -40,7 +40,7 @@ public class Werewolf extends Kit {
                 p.swingMainHand();
                 p.getWorld().spawnParticle(Particle.SWEEP_ATTACK, t.getLocation().add(0, 1, 0), 1);
                 Util.sound(t.getLocation(), Sound.ENTITY_PLAYER_ATTACK_SWEEP, 1.4f);
-                Util.hurt(p, t, 3);
+                Util.hurt(p, t, dmg(0, 3));
             }, null);
             return true;
         }

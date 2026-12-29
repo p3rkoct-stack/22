@@ -44,7 +44,7 @@ public class Pegasus extends Kit {
                     pull.normalize();
                     Vector spin = new Vector(-pull.getZ(), 0, pull.getX());
                     e.setVelocity(pull.multiply(0.25).add(spin.multiply(0.6)).setY(0.25));
-                    if (i % 5 == 0) Util.hurt(p, e, 2);
+                    if (i % 5 == 0) Util.hurt(p, e, dmg(1, 2));
                 }
             }, null);
             return true;
@@ -55,7 +55,7 @@ public class Pegasus extends Kit {
                 at.getWorld().spawnParticle(Particle.BLOCK, at, 150, 4, 0.2, 4, Material.DIRT.createBlockData());
                 Util.sound(at, Sound.ENTITY_RAVAGER_STEP, 0.5f);
                 for (LivingEntity e : Util.enemies(p, at, 8)) {
-                    Util.hurt(p, e, 3);
+                    Util.hurt(p, e, dmg(2, 3));
                     e.setVelocity(e.getVelocity().setY(0.35));
                     Util.effect(e, PotionEffectType.SLOWNESS, 1, 1);
                     Util.effect(e, PotionEffectType.NAUSEA, 4, 0);

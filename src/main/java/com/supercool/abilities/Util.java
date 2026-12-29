@@ -62,7 +62,8 @@ public final class Util {
         dealing = true;
         try {
             target.setNoDamageTicks(0);
-            target.damage(amount, source);
+            Fx.hit(source, target);
+            if (amount > 0) target.damage(amount, source);
         } finally {
             dealing = before;
         }
@@ -74,6 +75,7 @@ public final class Util {
         dealing = true;
         try {
             target.setNoDamageTicks(0);
+            Fx.hit(source, target);
             target.damage(amount, DamageSource.builder(DamageType.INDIRECT_MAGIC)
                     .withCausingEntity(source).withDirectEntity(source).build());
         } finally {

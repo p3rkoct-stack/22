@@ -7,7 +7,6 @@ import org.bukkit.command.TabExecutor;
 import org.bukkit.entity.Player;
 
 import java.util.List;
-import java.util.UUID;
 
 public class Commands implements TabExecutor {
     private final SuperAbilities plugin;
@@ -63,7 +62,7 @@ public class Commands implements TabExecutor {
                     return true;
                 }
                 try {
-                    int lowest = plugin.getConfig().getInt("ban-at-score", -3) + 1;
+                    int lowest = 0;
                     int kills = Math.max(lowest, Math.min(plugin.maxScore(kit), Integer.parseInt(args[2])));
                     plugin.data(target).score = kills;
                     plugin.save();
@@ -82,22 +81,11 @@ public class Commands implements TabExecutor {
                     sender.sendMessage("Cooldowns reset for " + target.getName() + ".");
                 }
             }
-            case "revive" -> {
-                UUID id = args.length == 2 ? plugin.findByName(args[1]) : null;
-                if (id == null) {
-                    sender.sendMessage("Usage: /abilities revive <player>");
-                } else {
-                    plugin.data(id).banned = false;
-                    plugin.data(id).score = 0;
-                    plugin.save();
-                    sender.sendMessage(args[1] + " has been revived.");
-                }
-            }
             case "reload" -> {
                 plugin.reloadConfig();
                 sender.sendMessage("Config reloaded.");
             }
-            default -> sender.sendMessage("Usage: /abilities [admin|set|setkills|resetcooldowns|revive|reload]");
+            default -> sender.sendMessage("Usage: /abilities [admin|set|setkills|resetcooldowns|reload]");
         }
         return true;
     }
@@ -105,7 +93,7 @@ public class Commands implements TabExecutor {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (!sender.hasPermission("superabilities.admin")) return List.of();
-        if (args.length == 1) return List.of("admin", "set", "setkills", "resetcooldowns", "revive", "reload").stream()
+        if (args.length == 1) return List.of("admin", "set", "setkills", "resetcooldowns", "reload").stream()
                 .filter(s -> s.startsWith(args[0].toLowerCase())).toList();
         if (args.length == 3 && args[0].equalsIgnoreCase("set")) {
             return plugin.kits().stream().map(k -> k.id).filter(s -> s.startsWith(args[2].toLowerCase())).toList();

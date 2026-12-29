@@ -36,7 +36,7 @@ public class Kraken extends Kit {
             }
             Util.sound(at, Sound.ENTITY_ELDER_GUARDIAN_CURSE, 0.8f);
             for (LivingEntity e : Util.enemies(p, at, 6)) {
-                Util.hurt(p, e, 10);
+                Util.hurt(p, e, dmg(0, 10));
                 Util.knock(e, at, 1.0, 0.4);
                 Util.effect(e, PotionEffectType.SLOWNESS, 3, 1);
                 if (ThreadLocalRandom.current().nextDouble() < 0.3) Util.after(plugin, 10, () -> plugin.stun(e, 20));
@@ -61,7 +61,7 @@ public class Kraken extends Kit {
                 for (LivingEntity e : caught) {
                     if (e.isDead()) continue;
                     tentacle(e.getLocation());
-                    Util.hurt(p, e, 3 + i);
+                    Util.hurt(p, e, dmg(2, 3 + i));
                 }
             }, null);
             return true;
@@ -93,7 +93,7 @@ public class Kraken extends Kit {
             }
             for (LivingEntity e : Util.enemies(p, front, 3.5)) {
                 if (!hit.add(e)) continue;
-                Util.hurt(p, e, 14);
+                Util.hurt(p, e, dmg(1, 14));
                 e.setVelocity(dir.clone().multiply(1.8).setY(0.5));
                 Util.effect(e, PotionEffectType.SLOWNESS, front.getBlock().isLiquid() ? 6 : 2, 1);
             }

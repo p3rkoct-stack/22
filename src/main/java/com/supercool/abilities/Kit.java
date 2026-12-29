@@ -33,6 +33,31 @@ public abstract class Kit {
         powers.add(new Power(name, description, kills, cooldown, true, icon, 0));
     }
 
+    /** Scales one hit by the damage an admin set for this power. */
+    protected double dmg(int index, double amount) {
+        double base = baseDamage(index);
+        return base <= 0 ? amount : amount * plugin.damageFor(this, index) / base;
+    }
+
+    /** The built-in damage of one hit, or 0 for powers that don't deal damage. */
+    public double baseDamage(int index) {
+        double[] values = switch (id) {
+            case "hercules" -> new double[]{10, 3, 2};
+            case "phoenix" -> new double[]{6, 10, 8};
+            case "cyclops" -> new double[]{0, 10, 10};
+            case "minotaur" -> new double[]{8, 1, 0};
+            case "artemis" -> new double[]{8, 0};
+            case "kraken" -> new double[]{10, 14, 3};
+            case "medusa" -> new double[]{0, 2, 0};
+            case "werewolf" -> new double[]{3, 0, 0};
+            case "atlas" -> new double[]{9, 0, 7};
+            case "pegasus" -> new double[]{0, 2, 3};
+            case "anubis" -> new double[]{0, 0, 7, 2, 3};
+            default -> new double[0];
+        };
+        return index < values.length ? values[index] : 0;
+    }
+
     protected boolean has(Player p, int index) {
         return plugin.unlocked(p, this, index);
     }

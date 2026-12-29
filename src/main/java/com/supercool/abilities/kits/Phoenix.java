@@ -42,7 +42,7 @@ public class Phoenix extends Kit {
             for (LivingEntity e : Util.enemies(p, p.getLocation(), 8)) {
                 Vector to = e.getLocation().toVector().subtract(p.getLocation().toVector());
                 if (to.lengthSquared() > 0 && to.normalize().dot(dir) > 0.6) {
-                    Util.hurt(p, e, 6);
+                    Util.hurt(p, e, dmg(0, 6));
                     e.setFireTicks(100);
                 }
             }
@@ -65,7 +65,7 @@ public class Phoenix extends Kit {
             Util.repeat(plugin, p, 2, 80, i -> bird(p, i), () -> {
                 plugin.runCleanup(p, "flight");
                 if (!p.isOnline() || p.isDead()) return;
-                explode(p, 8, 10);
+                explode(p, 8, dmg(1, 10));
             });
             return true;
         }
@@ -91,6 +91,7 @@ public class Phoenix extends Kit {
 
     private void explode(Player p, double radius, double damage) {
         Location at = p.getLocation();
+        com.supercool.abilities.Fx.impact(at, id);
         p.getWorld().spawnParticle(Particle.EXPLOSION_EMITTER, at, 3, 2, 1, 2, 0);
         p.getWorld().spawnParticle(Particle.FLAME, at, 300, 3, 1, 3, 0.15);
         Util.sound(at, Sound.ENTITY_GENERIC_EXPLODE, 0.6f);
@@ -110,7 +111,8 @@ public class Phoenix extends Kit {
         e.setCancelled(true);
         plugin.startCooldown(p, this, 2);
         p.setHealth(p.getAttribute(Attribute.MAX_HEALTH).getValue());
-        explode(p, 7, 8);
+        explode(p, 7, dmg(2, 8));
+        com.supercool.abilities.Fx.cast(p, id, 2);
         Util.effect(p, PotionEffectType.STRENGTH, 20, 0);
         Util.effect(p, PotionEffectType.RESISTANCE, 5, 1);
         // Pick up a trait of the killer.

@@ -16,14 +16,13 @@ If the build fails, send Claude the error text.
 - New players get a random ability.
 - `/abilities` opens your menu.
 - `F` uses the selected power, `Sneak + F` switches. `/ability 1`, `2`, `3` also work.
-- Kills unlock powers. Dying to a player takes one away. At -3 you are banned.
+- Kills unlock powers. Dying to a player takes one away. Nobody is ever banned.
 
 ## Admin (ops)
-- `/abilities admin` take any ability (testing)
+- `/abilities admin` edit damage and cooldowns, or take any ability
 - `/abilities set <player> <ability>`
 - `/abilities setkills <player> <number>` (use this to unlock powers while testing)
 - `/abilities resetcooldowns [player]`
-- `/abilities revive <player>`
 - `/abilities reload`
 
 Kill requirements and cooldowns are in `plugins/SuperAbilities/config.yml`.

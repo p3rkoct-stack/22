@@ -41,6 +41,8 @@ public class Menu implements InventoryHolder {
     private final Map<Integer, Runnable> clicks = new HashMap<>();
     private final StringBuilder text = new StringBuilder();
     private Inventory inventory;
+    private Kit editing; // set while an admin is tuning one ability
+    private boolean shift;
     private int focus = 0; // 0 = the ability itself, 1-3 = a power row
     private String finished = "";
     private boolean sliding = false;
@@ -57,7 +59,8 @@ public class Menu implements InventoryHolder {
         return inventory;
     }
 
-    public void click(int slot) {
+    public void click(int slot, boolean shiftClick) {
+        shift = shiftClick;
         Runnable action = clicks.get(slot);
         if (action != null && !sliding) action.run();
     }
@@ -76,7 +79,8 @@ public class Menu implements InventoryHolder {
     }
 
     private void show() {
-        String plain = admin ? "Admin: pick an ability" : "Your Ability: " + plugin.kit(p).name;
+        String plain = editing != null ? "Edit: " + editing.name
+                : admin ? "Admin: pick an ability" : "Your Ability: " + plugin.kit(p).name;
         inventory = Bukkit.createInventory(this, 54, pack ? picture(0) : plain);
         render();
         if (!pack) {
@@ -118,7 +122,7 @@ public class Menu implements InventoryHolder {
 
     /** The background for one animation frame, starting and ending at the title's own position. */
     private String picture(int frame) {
-        if (admin) return "§f\uF801" + (char) (0xE020 + frame) + "\uF805";
+        if (admin && editing == null) return "§f\uF801" + (char) (0xE020 + frame) + "\uF805";
         return "§f\uF801" + (char) (0xE000 + frame * 2) + "\uF803" + (char) (0xE001 + frame * 2) + "\uF804";
     }
 
@@ -126,7 +130,8 @@ public class Menu implements InventoryHolder {
         inventory.clear();
         clicks.clear();
         text.setLength(0);
-        if (admin) renderAdmin();
+        if (editing != null) renderEditor();
+        else if (admin) renderAdmin();
         else renderAbility();
         finished = picture(FRAMES - 1) + text;
     }
@@ -143,12 +148,74 @@ public class Menu implements InventoryHolder {
             write(8 + column * 18 + 20, ROWS[row], BRIGHT, kit.name);
             for (int c = column; c < column + 4; c++) {
                 clicks.put(row * 9 + c, () -> {
-                    plugin.setKit(p, kit);
-                    open(plugin, p);
+                    Menu editor = new Menu(plugin, p, true);
+                    editor.editing = kit;
+                    editor.focus = 0;
+                    editor.show();
                 });
             }
         }
         close(8);
+    }
+
+    /** Admin: change one power's damage and cooldown. Shift-click for bigger steps. */
+    private void renderEditor() {
+        Kit kit = editing;
+        focus = Math.min(focus, Math.min(kit.powers.size(), 5) - 1);
+        if (pack) text.append(move(0, (char) (0xE030 + focus), 113));
+        write(10, 10, TITLE, "EDIT " + kit.name.toUpperCase());
+        for (int n = 0; n < kit.powers.size() && n < 5; n++) {
+            int index = n;
+            Power power = kit.powers.get(n);
+            row(n, item(power.icon(), "§6" + power.name(), List.of("§7" + power.description())),
+                    BRIGHT, power.name(), () -> focus = index);
+        }
+        inventory.setItem(45, item(Material.ARROW, "§eBack", List.of()));
+        clicks.put(45, () -> openAdmin(plugin, p));
+        write(28, ROWS[5], GOLD, "Back");
+
+        int emblem = EMBLEMS.indexOf(kit.id);
+        if (pack && emblem >= 0) text.append(move(126, (char) (0xE040 + emblem), 35));
+        write(170, 38, TITLE, kit.powers.get(focus).name().toUpperCase());
+        write(123, DETAILS[0], MUTED, "Shift-click for bigger steps");
+
+        double damage = plugin.damageFor(kit, focus);
+        if (kit.baseDamage(focus) > 0) {
+            String shown = "Damage: " + number(damage);
+            adjust(34, Material.RED_DYE, "§cLess damage", shown, () -> plugin.tune(kit, focus, "damage",
+                    Math.max(0, damage - (shift ? 5 : 1))));
+            adjust(35, Material.LIME_DYE, "§aMore damage", shown, () -> plugin.tune(kit, focus, "damage",
+                    Math.min(100, damage + (shift ? 5 : 1))));
+            write(174, ROWS[3], PLAIN, shown);
+        } else {
+            write(123, ROWS[3], MUTED, "This power deals no damage");
+        }
+        int cooldown = plugin.cooldownFor(kit, focus);
+        String wait = "Cooldown: " + cooldown + "s";
+        adjust(43, Material.RED_DYE, "§cShorter cooldown", wait, () -> plugin.tune(kit, focus, "cooldown-seconds",
+                Math.max(0, cooldown - (shift ? 30 : 5))));
+        adjust(44, Material.LIME_DYE, "§aLonger cooldown", wait, () -> plugin.tune(kit, focus, "cooldown-seconds",
+                Math.min(3600, cooldown + (shift ? 30 : 5))));
+        write(174, ROWS[4], PLAIN, wait);
+
+        inventory.setItem(52, item(Material.NETHER_STAR, "§bUse this ability", List.of("§7For testing")));
+        clicks.put(52, () -> {
+            plugin.setKit(p, kit);
+            open(plugin, p);
+        });
+        write(156, ROWS[5], GOOD, "Use this ability");
+    }
+
+    private void adjust(int slot, Material dye, String name, String now, Runnable change) {
+        inventory.setItem(slot, item(dye, name, List.of("§7" + now)));
+        clicks.put(slot, () -> {
+            change.run();
+            refresh();
+        });
+    }
+
+    private static String number(double value) {
+        return value == Math.rint(value) ? "" + (int) value : "" + value;
     }
 
     private void renderAbility() {
@@ -252,7 +319,9 @@ public class Menu implements InventoryHolder {
     /** One line of the left list: its item, its label, and clicks across the whole line. */
     private void row(int row, ItemStack stack, String color, String label, Runnable action) {
         inventory.setItem(row * 9, stack);
-        write(28, ROWS[row], color, label);
+        String shown = label;
+        while (width(shown) > 86) shown = shown.substring(0, shown.length() - 1); // stay left of the divider
+        write(28, ROWS[row], color, shown);
         if (action == null) return;
         for (int column = 0; column < 6; column++) {
             clicks.put(row * 9 + column, () -> {

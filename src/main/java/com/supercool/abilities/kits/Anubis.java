@@ -173,7 +173,7 @@ public class Anubis extends Kit {
         for (double d = 0; d < 1; d += 0.05) {
             p.getWorld().spawnParticle(Particle.SQUID_INK, from.clone().add(line.clone().multiply(d)), 1, 0, 0, 0, 0);
         }
-        Util.hurt(p, t, 7);
+        Util.hurt(p, t, dmg(2, 7));
         Vector pull = p.getLocation().toVector().subtract(t.getLocation().toVector()).normalize();
         t.setVelocity(pull.multiply(1.5).setY(0.4));
         if (t instanceof Player victim) plugin.silence(victim, 2);
@@ -192,7 +192,7 @@ public class Anubis extends Kit {
                 Util.effect(e, PotionEffectType.SLOWNESS, 1, 1);
                 Util.effect(e, PotionEffectType.GLOWING, 1, 0);
                 plugin.weakenArmor(e, 20);
-                if (i % 2 == 0) Util.hurt(p, e, 2);
+                if (i % 2 == 0) Util.hurt(p, e, dmg(3, 2));
             }
         }, null);
         return true;
@@ -210,7 +210,7 @@ public class Anubis extends Kit {
             for (LivingEntity e : Util.enemies(p, c, 8)) {
                 Util.effect(e, PotionEffectType.SLOWNESS, 1.5, 1);
                 Util.effect(e, PotionEffectType.BLINDNESS, 1.5, 0);
-                if (i % 2 == 0) Util.hurt(p, e, 3);
+                if (i % 2 == 0) Util.hurt(p, e, dmg(4, 3));
             }
         }, null);
         return true;

@@ -29,7 +29,7 @@ public class Atlas extends Kit {
             Util.sound(at, Sound.ENTITY_GENERIC_EXPLODE, 0.5f);
             Util.repeat(plugin, p, 2, 4, i -> Util.ring(at, 2 + i * 2, Particle.CLOUD), null);
             for (LivingEntity e : Util.enemies(p, at, 8)) {
-                Util.hurt(p, e, 9);
+                Util.hurt(p, e, dmg(0, 9));
                 Util.knock(e, at, 1.3, 0.6);
             }
             return true;
@@ -56,9 +56,10 @@ public class Atlas extends Kit {
         Util.repeat(plugin, p, 1, 10, i -> ground.getWorld().spawnParticle(Particle.LAVA,
                 ground.clone().add(0, 10 - i, 0), 6, 0.2, 0.2, 0.2), () -> {
             ground.getWorld().spawnParticle(Particle.EXPLOSION_EMITTER, ground, 1);
-            Util.sound(ground, Sound.ENTITY_GENERIC_EXPLODE, 0.8f);
+            com.supercool.abilities.Fx.impact(ground, id);
+        Util.sound(ground, Sound.ENTITY_GENERIC_EXPLODE, 0.8f);
             for (LivingEntity e : Util.enemies(p, ground, 3.5)) {
-                Util.hurt(p, e, 7);
+                Util.hurt(p, e, dmg(2, 7));
                 e.setFireTicks(60);
             }
         });

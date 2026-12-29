@@ -42,6 +42,7 @@ public class SuperAbilities extends JavaPlugin {
                 new Atlas(this), new Pegasus(this), new Anubis(this))) {
             kits.put(kit.id, kit);
         }
+        Fx.init(this);
         setupConfig();
         dataFile = new File(getDataFolder(), "data.yml");
         load();
@@ -82,7 +83,6 @@ public class SuperAbilities extends JavaPlugin {
         getConfig().addDefault("swap-key-casts", true);
         getConfig().addDefault("lose-score-on-any-death", false);
         getConfig().addDefault("extra-kill-buffer", 3);
-        getConfig().addDefault("ban-at-score", -3);
         getConfig().addDefault("resource-pack.enabled", true);
         // Leave these two empty to use the pack that matches this version of the plugin.
         getConfig().addDefault("resource-pack.custom-url", "");
@@ -95,6 +95,7 @@ public class SuperAbilities extends JavaPlugin {
                 String path = "powers." + kit.id + "." + slug(power);
                 if (power.form() == 0) getConfig().addDefault(path + ".kills", power.kills());
                 getConfig().addDefault(path + ".cooldown-seconds", power.cooldown());
+                if (kit.baseDamage(i) > 0) getConfig().addDefault(path + ".damage", kit.baseDamage(i));
             }
         }
         getConfig().options().copyDefaults(true);
@@ -110,9 +111,20 @@ public class SuperAbilities extends JavaPlugin {
         return getConfig().getInt("powers." + kit.id + "." + slug(power) + ".kills", power.kills());
     }
 
-    private int cooldownFor(Kit kit, int index) {
+    public int cooldownFor(Kit kit, int index) {
         Power power = kit.powers.get(index);
         return getConfig().getInt("powers." + kit.id + "." + slug(power) + ".cooldown-seconds", power.cooldown());
+    }
+
+    public double damageFor(Kit kit, int index) {
+        return getConfig().getDouble("powers." + kit.id + "." + slug(kit.powers.get(index)) + ".damage",
+                kit.baseDamage(index));
+    }
+
+    /** Saves a value changed in the admin menu. key is "damage" or "cooldown-seconds". */
+    public void tune(Kit kit, int index, String key, Number value) {
+        getConfig().set("powers." + kit.id + "." + slug(kit.powers.get(index)) + "." + key, value);
+        saveConfig();
     }
 
     // ---------- resource pack ----------
@@ -297,6 +309,7 @@ public class SuperAbilities extends JavaPlugin {
             return;
         }
         if (!free) startCooldown(p, kit, index);
+        Fx.cast(p, kit.id, index);
         p.sendActionBar(net.kyori.adventure.text.Component.text("§a" + power.name()));
     }
 

@@ -48,7 +48,7 @@ public class Artemis extends Kit {
             }
             Util.sound(p.getLocation(), Sound.ENTITY_ARROW_SHOOT, 1.6f);
             for (LivingEntity e : hit) {
-                Util.hurt(p, e, 8);
+                Util.hurt(p, e, dmg(0, 8));
                 marked.put(e.getUniqueId(), System.currentTimeMillis() + 5_000);
                 Util.effect(e, PotionEffectType.GLOWING, 5, 0);
             }
