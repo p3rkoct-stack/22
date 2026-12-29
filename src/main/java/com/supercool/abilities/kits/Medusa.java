@@ -49,7 +49,7 @@ public class Medusa extends Kit {
             gazeTarget.remove(id);
             Util.effect(t, PotionEffectType.SLOWNESS, 4, 3);
             petrify(t, 40);
-        com.supercool.abilities.Fx.cast(p, id, 0);
+        com.supercool.abilities.Fx.cast(p, this.id, 0);
         }
     }
 
