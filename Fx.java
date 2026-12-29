@@ -5,9 +5,21 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
+import org.bukkit.block.Block;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.entity.BlockDisplay;
+import org.bukkit.entity.Display;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.util.Transformation;
 import org.bukkit.util.Vector;
+import org.joml.AxisAngle4f;
+import org.joml.Vector3f;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.concurrent.ThreadLocalRandom;
 
 /** Themed particles and sounds. A "look" is a Particle, a Color (dust) or a Material (block pieces). */
 public final class Fx {
@@ -76,6 +88,173 @@ public final class Fx {
 
     private static void burst(Location at, Object look, int count, double spread) {
         dot(at.clone().add(0, 1, 0), look, count, spread, 0.08);
+    }
+
+    // ---- 3D effects: visual only, they never change the world ----
+
+    private static final Set<BlockDisplay> pieces = new HashSet<>();
+    private static final int MAX_PIECES = 400;
+
+    /** Removes any pieces still in the world (called when the plugin is disabled). */
+    static void cleanup() {
+        for (BlockDisplay d : new ArrayList<>(pieces)) d.remove();
+        pieces.clear();
+    }
+
+    private static BlockDisplay piece(Location at, Material material, Vector3f offset, float turn,
+                                      Vector3f size, int life) {
+        if (pieces.size() >= MAX_PIECES) return null;
+        Location spot = at.clone();
+        spot.setYaw(0);
+        spot.setPitch(0);
+        BlockData data = material.createBlockData();
+        BlockDisplay display = spot.getWorld().spawn(spot, BlockDisplay.class, d -> {
+            d.setBlock(data);
+            d.setPersistent(false);
+            d.setTransformation(shape(offset, turn, size));
+        });
+        pieces.add(display);
+        later(life, () -> {
+            display.remove();
+            pieces.remove(display);
+        });
+        return display;
+    }
+
+    private static Transformation shape(Vector3f offset, float turn, Vector3f size) {
+        return new Transformation(offset, new AxisAngle4f(turn, 0, 1, 0), size, new AxisAngle4f());
+    }
+
+    /** The top of the ground at or just below this spot. */
+    private static Location floor(Location at) {
+        Block block = at.clone().add(0, 1, 0).getBlock();
+        for (int i = 0; i < 6 && block.isPassable(); i++) block = block.getRelative(0, -1, 0);
+        Location out = at.clone();
+        out.setY(block.getY() + 1.01);
+        return out;
+    }
+
+    /** Jagged cracks that race outward along the ground. */
+    private static void cracks(Location center, Material material, int arms, double radius) {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        for (int arm = 0; arm < arms; arm++) {
+            double angle = Math.PI * 2 * arm / arms + random.nextDouble(-0.3, 0.3);
+            Location from = center.clone();
+            int steps = (int) Math.ceil(radius / 0.8);
+            for (int step = 0; step < steps; step++) {
+                double a = angle + random.nextDouble(-0.6, 0.6);
+                Location start = floor(from);
+                float width = (float) (0.28 * (1 - (double) step / steps) + 0.06);
+                float turn = (float) -a;
+                later(1 + step, () -> piece(start, material, new Vector3f(0, 0, -width / 2).rotateY(turn), turn,
+                        new Vector3f(0.9f, 0.04f, width), 50));
+                from = from.add(Math.cos(a) * 0.8, 0, Math.sin(a) * 0.8);
+            }
+        }
+    }
+
+    /** Chunks thrown into the air that fall back down. */
+    private static void rubble(Location center, Material material, int count, double power) {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        for (int i = 0; i < count; i++) {
+            float size = (float) random.nextDouble(0.25, 0.6);
+            double a = random.nextDouble(Math.PI * 2);
+            double out = random.nextDouble(0.08, 0.28) * power;
+            Vector speed = new Vector(Math.cos(a) * out, random.nextDouble(0.3, 0.65) * power, Math.sin(a) * out);
+            Location at = floor(center).add(0, 0.2, 0);
+            BlockDisplay chunk = piece(at, material, new Vector3f(-size / 2, 0, -size / 2),
+                    (float) a, new Vector3f(size, size, size), 24);
+            if (chunk == null) return;
+            chunk.setTeleportDuration(1);
+            plugin.getServer().getScheduler().runTaskTimer(plugin, task -> {
+                if (!chunk.isValid()) {
+                    task.cancel();
+                    return;
+                }
+                at.add(speed);
+                speed.setY(speed.getY() - 0.06);
+                chunk.teleport(at);
+            }, 1L, 1L);
+        }
+    }
+
+    /** A ring of pillars that burst up out of the ground. */
+    private static void pillars(Location center, Material material, int count, double radius, float height) {
+        for (int i = 0; i < count; i++) {
+            double a = Math.PI * 2 * i / count;
+            Location at = floor(center.clone().add(Math.cos(a) * radius, 0, Math.sin(a) * radius));
+            float turn = (float) -a;
+            Vector3f offset = new Vector3f(-0.25f, 0, -0.25f);
+            later(1 + i % 3, () -> {
+                BlockDisplay spike = piece(at, material, offset, turn, new Vector3f(0.5f, 0.05f, 0.5f), 30);
+                if (spike == null) return;
+                dot(at, material, 12, 0.3, 0);
+                later(2, () -> {
+                    spike.setInterpolationDelay(0);
+                    spike.setInterpolationDuration(4);
+                    spike.setTransformation(shape(offset, turn, new Vector3f(0.5f, height, 0.5f)));
+                });
+            });
+        }
+    }
+
+    /** Glowing claw marks or slashes in front of the player. */
+    private static void slashes(Location at, Material material) {
+        Vector ahead = at.getDirection().setY(0);
+        if (ahead.lengthSquared() < 0.01) return;
+        ahead.normalize();
+        Vector side = new Vector(-ahead.getZ(), 0, ahead.getX());
+        float turn = (float) -Math.atan2(ahead.getZ(), ahead.getX());
+        for (int i = -1; i <= 1; i++) {
+            Location start = floor(at.clone().add(ahead).add(side.clone().multiply(i * 0.6)));
+            BlockDisplay mark = piece(start, material, new Vector3f(), turn, new Vector3f(3f, 0.08f, 0.14f), 25);
+            if (mark != null) mark.setBrightness(new Display.Brightness(15, 15));
+            dot(start.clone().add(ahead.clone().multiply(1.5)).add(0, 1, 0), Particle.SWEEP_ATTACK, 1, 0.1, 0);
+        }
+    }
+
+    /** A large explosion that does no block damage. */
+    private static void boom(Location at, int size) {
+        Location middle = at.clone().add(0, 1, 0);
+        at.getWorld().spawnParticle(Particle.EXPLOSION_EMITTER, middle, size, size * 0.6, 0.3, size * 0.6, 0);
+        at.getWorld().spawnParticle(Particle.LARGE_SMOKE, middle, 25 * size, size, 0.5, size, 0.05);
+        at.getWorld().playSound(at, Sound.ENTITY_GENERIC_EXPLODE, 2f, 0.6f);
+        at.getWorld().playSound(at, Sound.ENTITY_LIGHTNING_BOLT_IMPACT, 1.5f, 0.5f);
+    }
+
+    /** Each kit's own 3D effect. Ultimates are bigger. */
+    private static void signature(Location at, String kit, int index) {
+        boolean big = index >= 2;
+        double r = big ? 6 : 3.5;
+        int n = big ? 24 : 12;
+        switch (kit) {
+            case "hercules" -> { cracks(at, Material.BLACK_CONCRETE, big ? 10 : 7, r);
+                rubble(at, Material.COARSE_DIRT, n, big ? 1.3 : 1); boom(at, big ? 3 : 1); }
+            case "atlas" -> { cracks(at, Material.MAGMA_BLOCK, big ? 12 : 8, r + 1);
+                rubble(at, Material.DEEPSLATE, n, 1.3); boom(at, big ? 3 : 1); }
+            case "cyclops" -> { cracks(at, Material.BLACK_CONCRETE, 6, r);
+                rubble(at, Material.COBBLESTONE, n + 6, 1.1); if (big) boom(at, 2); }
+            case "phoenix" -> { cracks(at, Material.SHROOMLIGHT, 8, r);
+                rubble(at, Material.MAGMA_BLOCK, n, 1.2); boom(at, big ? 3 : 1);
+                dot(at.clone().add(0, 1, 0), Particle.FLAME, big ? 250 : 90, 0.3, 0.35); }
+            case "medusa" -> { pillars(at, Material.STONE, big ? 16 : 8, r * 0.7, big ? 2.4f : 1.4f);
+                cracks(at, Material.GRAY_CONCRETE, 6, r); }
+            case "kraken" -> { pillars(at, Material.DARK_PRISMARINE, big ? 10 : 6, r * 0.7, big ? 3.5f : 2f);
+                dot(at.clone().add(0, 1, 0), Particle.SPLASH, big ? 400 : 150, r / 2, 0.3); }
+            case "anubis" -> { pillars(at, Material.CHISELED_SANDSTONE, big ? 12 : 6, r * 0.8, big ? 3f : 1.8f);
+                rubble(at, Material.SAND, n, 1); }
+            case "minotaur" -> { cracks(at, Material.RED_CONCRETE, big ? 9 : 5, r);
+                rubble(at, Material.NETHERRACK, n, 1.1); if (big) boom(at, 2); }
+            case "ares" -> { pillars(at, Material.REDSTONE_BLOCK, big ? 8 : 5, 2.2, big ? 2.8f : 1.6f);
+                slashes(at, Material.RED_CONCRETE); }
+            case "werewolf" -> { slashes(at, Material.REDSTONE_BLOCK);
+                if (index >= 1) cracks(at, Material.BLACK_CONCRETE, 6, r); }
+            case "artemis" -> { pillars(at, Material.SEA_LANTERN, big ? 10 : 5, big ? 3 : 1.5, 1.2f);
+                dot(at.clone().add(0, 1, 0), Particle.END_ROD, big ? 120 : 40, 0.2, 0.25); }
+            case "pegasus" -> { rubble(at, Material.QUARTZ_BLOCK, n, big ? 1.5 : 1.1);
+                dot(at.clone().add(0, 0.3, 0), Particle.CLOUD, big ? 200 : 80, 0.4, 0.3); if (big) boom(at, 2); }
+            default -> { }
+        }
     }
 
     /** Played when a power starts. */
@@ -154,6 +333,7 @@ public final class Fx {
                 play(at, 1, Sound.ENTITY_WITHER_SPAWN, 0.5f); play(at, 10, Sound.ENTITY_ENDER_DRAGON_GROWL, 0.5f); }
             default -> { }
         }
+        signature(at, kit, index);
     }
 
     /** Extra debris and boom where something big lands. */
@@ -169,6 +349,7 @@ public final class Fx {
         burst(at, Particle.CAMPFIRE_COSY_SMOKE, 8, 0.8);
         wave(at, Particle.DUST_PLUME, 4);
         play(at, 2, Sound.BLOCK_DEEPSLATE_BREAK, 0.5f);
+        signature(at, kit, 2);
     }
 
     /** Shown on each enemy a power damages. */
@@ -187,6 +368,7 @@ public final class Fx {
             default -> Particle.ENCHANTED_HIT;
         };
         burst(target.getLocation(), look, 12, 0.3);
+        burst(target.getLocation(), Particle.CRIT, 15, 0.4);
         target.getWorld().playSound(target.getLocation(), Sound.ENTITY_PLAYER_ATTACK_STRONG, 0.8f, 0.8f);
     }
 }

@@ -70,6 +70,7 @@ public class SuperAbilities extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        Fx.cleanup();
         for (UUID id : new ArrayList<>(cleanups.keySet())) runCleanups(id);
         frozenMobs.forEach(m -> m.setAI(true));
         ((Anubis) kits.get("anubis")).restoreSand(true);
