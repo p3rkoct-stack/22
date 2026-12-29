@@ -33,7 +33,7 @@ public class SuperAbilities extends JavaPlugin {
     public static final UUID PACK_ID = UUID.nameUUIDFromBytes("superabilities-pack".getBytes());
     private static final String PACK_URL =
             "https://raw.githubusercontent.com/p3rkoct-stack/22/main/SuperAbilities-ResourcePack.zip";
-    private static final String PACK_SHA1 = "5eb66df869b1ad3a870dfa37191a1a8df37f7c70";
+    private static final String PACK_SHA1 = "1d548a1c2e5d82b2e717a8bd3aec28c436b49a68";
 
     @Override
     public void onEnable() {
